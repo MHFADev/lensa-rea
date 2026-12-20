@@ -247,6 +247,34 @@ Reproduce: `node benchmark/blind-test.mjs` — raw numbers in
 Runtime equivalence held: original and cleaned app both print
 `WarungPOS total=Rp74.438 poin=148`.
 
+### Blind test vs real BLA (bla-agents 3.10.16)
+
+Same protocol, but the shield is the **real thing**: WarungPOS
+(2,028-byte ASAR) hardened with the official package —
+`bla-agents protect warungpos.asar --intensity bankrupt` — producing a
+24.3 MB artifact (20.0 MB header, 48,004 entries, ~8.11M estimated
+tokens). BLA itself claims a 2,495× token-burn amplification on this
+input. Raw numbers:
+[`benchmark/real-bla-results.json`](benchmark/real-bla-results.json).
+
+![Blind test vs real BLA](benchmark/real-bla-test.png)
+
+| Phase | Result | Time | Checklist |
+|---|---|---|---|
+| **A — REA only** | ❌ exit 1, ASAR header cap 16 MiB | 1.3 s | **0/10** |
+| **A2 — REA, cap raised** | exit 0, but the summary reveals none of the app's facts | 123.0 s | **0/10** |
+| **B — LensaREA + REA** | ✅ exit 0, scan 86/100, clean copy 365 KB (−98% est. tokens), `summary.md` ~416 est. tokens | 47.9 s | **6/10 literal, 10/10 with an execution probe** |
+
+Honest notes: real BLA MBA-encodes some numeric constants
+(`GRATIS_ONGKIR_MIN`, promo values, happy-hour numbers), so literal
+reading finds 6/10 facts; executing the clean copy with a constant dump
+recovers all of them (`PAJAK_PPN 0.11`, `NGOPI20 20`, `EMAS 15`,
+happy hour 14–17/25%, …). The clean copy is still 365 KB — referenced
+decoy corpus inside `main.js` is reported, not force-stripped — but the
+agent reads the ~416-token summary first and never touches the raw
+24.3 MB artifact. Runtime equivalence held again:
+`WarungPOS total=Rp74.438 poin=148` before and after.
+
 ## Limitations
 
 - **Not a guarantee against all BLA.** Shields referenced by real code,

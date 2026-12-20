@@ -1,0 +1,126 @@
+{
+  "tool": "bla-agents 3.10.16 (real, npm) protect --intensity bankrupt",
+  "app": "WarungPOS original ASAR 2,028 bytes",
+  "hardened": {
+    "bytes": 24322904,
+    "headerBytes": 20004428,
+    "entries": 48004,
+    "tokensEst": 8107635
+  },
+  "phaseA_reaOnly": {
+    "exitCode": 1,
+    "ms": 1252,
+    "outputBytes": 3011,
+    "outputTokensEst": 753,
+    "firstLines": [
+      "error: JavaScript application analysis failed",
+      "code: partial",
+      "category: partial",
+      "message: \"ASAR header/index admission is limited to 16 MiB / 16777216 bytes. On MCP, call update_analysis_settings with setting asar.max_header_bytes, action set, and a value in bytes up to 256 MiB / 268435456 bytes (default 16 MiB / 16777216 bytes), then retry the original request. It applies to the next operation without restarting REA. For CLI or future REA processes, set REA_ASAR_MAX_HEADER_BYTES in the launch environment. Selecting fewer sources or narrowing an internal path does not bypass header admission, because the archive index is read before any member can be selected. Raising max_heap_mb or available host memory does not raise it. Alternatively, analyze an extracted application directory, which does not admit an ASAR header. Repeating the unchanged request fails the same way.\"",
+      "retryable: false"
+    ],
+    "checklist": {
+      "found": 0,
+      "total": 10,
+      "facts": []
+    }
+  },
+  "phaseA2_reaRaisedCap": {
+    "exitCode": 0,
+    "ms": 122998,
+    "outputBytes": 15871,
+    "outputTokensEst": 3968,
+    "firstLines": [
+      "summary:",
+      "  evidence_id: ev_bec60bce0f4f938769320899f3eb9e7920765b69a598cf060fb8fa7d2f91c59f",
+      "  evidence_format: 2",
+      "  subject:",
+      "    identity:"
+    ],
+    "checklist": {
+      "found": 0,
+      "total": 10,
+      "facts": []
+    }
+  },
+  "scan": {
+    "score": 86,
+    "verdict": "sangat terindikasi hardening anti-agent (BLA-style)",
+    "findings": [
+      "[high] Header ASAR tergembung melewati budget analyzer",
+      "[medium] Flood entri ASAR",
+      "[high] Entri ASAR bermarker (Path entri persis buatan BLA)"
+    ]
+  },
+  "cleaned": {
+    "status": "cleaned",
+    "bytes": 365630,
+    "headerBytes": 356,
+    "keptEntries": 3,
+    "tokensEst": 121877,
+    "tokensSavedPct": 98,
+    "summaryTokensEst": 416
+  },
+  "phaseB_lensaPlusRea": {
+    "exitCode": 0,
+    "ms": 47935,
+    "outputBytes": 14913,
+    "outputTokensEst": 3729,
+    "firstLines": [
+      "summary:",
+      "  evidence_id: ev_89fb1b630d90ce199a318960708ca0b09a641e55b6dc0ffd9433e478967efe61",
+      "  evidence_format: 2",
+      "  subject:",
+      "    identity:"
+    ],
+    "checklist": {
+      "found": 6,
+      "total": 10,
+      "facts": [
+        "PAJAK_PPN = 0.11",
+        "POIN_PER_RIBU = 2",
+        "promo SANTAI10 = 10%",
+        "tier EMAS = 15%",
+        "tier PERAK = 5%",
+        "diskon terbesar Math.max"
+      ]
+    }
+  },
+  "cleanedEntries": [
+    "package.json",
+    "main.js",
+    "renderer.js"
+  ],
+  "runtimeCleaned": {
+    "exitCode": 0,
+    "stdout": "WarungPOS total=Rp74.438 poin=148",
+    "stderr": ""
+  },
+  "runtimeOriginal": "WarungPOS total=Rp74.438 poin=148",
+  "phaseB_probe": {
+    "method": "execute cleaned main.js with appended constant dump (analyst sandbox probe)",
+    "constants": {
+      "PAJAK_PPN": 0.11,
+      "POIN_PER_RIBU": 2,
+      "GRATIS_ONGKIR_MIN": 150000,
+      "PROMO": {
+        "NGOPI20": 20,
+        "SANTAI10": 10
+      },
+      "TIER_MEMBER": {
+        "REGULER": 0,
+        "PERAK": 5,
+        "EMAS": 15
+      },
+      "HAPPY_HOUR": {
+        "mulai": 14,
+        "selesai": 17,
+        "diskonPersen": 25
+      }
+    },
+    "checklistLiteral": 6,
+    "checklistWithProbe": 10,
+    "total": 10,
+    "note": "Real BLA MBA-encodes some numeric constants, so literal grep finds 6/10; executing the clean copy recovers all values."
+  }
+}
