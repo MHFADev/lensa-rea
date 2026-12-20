@@ -24,6 +24,23 @@ npx lensa-rea setup
 
 ## Demo
 
+![LensaREA demo](benchmark/demo.gif)
+
+**How to use it, in plain words:**
+
+1. **Set up once** — `npx lensa-rea setup` registers the agent skill
+   and prints the MCP config, so your AI agent knows the workflow.
+2. **Scan the artifact** — `lensa scan app.asar` tells you if it's
+   BLA-hardened (score 0–100), shows the evidence, and estimates the
+   token cost *before* you pay it.
+3. **Clean it** — `lensa clean app.asar --out .lensa-out` produces a
+   verified clean copy plus `summary.md`. Your agent reads the summary
+   first; the decoys sit in `quarantine/`, out of its path.
+4. **Analyze through the gate** — `lensa rea app.asar -- <REA args>`
+   runs real REA on the clean copy. Or install the shim
+   (`lensa shim install`) and plain `rea` commands get gated
+   automatically.
+
 Blind test against **real BLA** (`bla-agents@3.10.16`, intensity
 *bankrupt*): an analyst who knows nothing about BLA must reconstruct an
 app from REA output alone, scored against a 10-fact checklist.
