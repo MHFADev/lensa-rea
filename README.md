@@ -1,172 +1,287 @@
-# LensaREA
+<div align="center">
 
-**Pre-token gate pendukung [REA](https://github.com/morluto/rea) melawan
-hardening anti-agent [BLA](https://github.com/qybaihe/bla) (Blind LLM Agents).**
+# 🔭 LensaREA
 
-REA (*Reverse Engineer Anything*) membantu agent AI membongkar artefak
-software. BLA adalah lawannya: ia meng-hardening build rilis dengan
-*Poison* (honey source map, canary, shadow logic), *Exhaust* (flood yang
-melewati budget analyzer REA, mis. header ASAR > 16 MiB), dan
-*Hallucinate* (agent diarahkan mengikuti logika palsu) — supaya analisis
-AI membakar token dan kesimpulannya meleset.
+### The pre-token gate for [REA](https://github.com/morluto/rea) against [BLA](https://github.com/qybaihe/bla) anti-agent hardening
 
-LensaREA berdiri **di depan** REA. Prinsipnya satu: **pencegahan sebelum
-token kemakan.** REA/agent tidak pernah membaca artefak mentah sebelum
-`scan → clean → verify` lolos. Kalau clean/verify gagal, gate **tertutup**
-(fail-closed) dan proses berhenti — bukan jatuh ke artefak mentah yang
-membakar token. Fallback mentah hanya lewat flag eksplisit `--allow-raw`.
+**Scan → Clean → Verify — before your agent burns a single token on a poisoned artifact.**
 
-> Untuk artefak **milik sendiri / yang berizin kamu analisis**: audit
-> keamanan, verifikasi build sendiri, interoperabilitas, riset pertahanan.
-> Bukan alat membajak software orang lain. Original tidak pernah diubah;
-> yang dihasilkan adalah salinan bersih + laporan bukti.
-
-REA sendiri (termasuk 7.2.0) membantu efisiensi token secara umum
-(ringkasan, paging, limit refusal), tetapi belum mendeteksi/membersihkan
-decoy BLA sebelum agent membaca — di situlah LensaREA bekerja.
-
-## Instalasi
+[![npm version](https://img.shields.io/npm/v/lensa-rea.svg)](https://www.npmjs.com/package/lensa-rea)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![node](https://img.shields.io/badge/node-%E2%89%A522-brightgreen.svg)](https://nodejs.org)
+[![dependencies](https://img.shields.io/badge/dependencies-0-success.svg)](package.json)
 
 ```bash
-npx lensa-rea setup        # daftarkan skill ke agent + snippet config MCP
-npm install -g lensa-rea   # global; bin: lensa dan lensa-rea
-lensa --version
+npx lensa-rea setup
 ```
 
-Butuh Node.js ≥ 22. Zero external dependency.
-
-## Pemakaian
-
-```bash
-# 1. Scan: skor indikasi BLA 0-100 + temuan berbukti + estimasi token
-lensa scan app.asar
-
-# 2. Clean + verify: salinan bersih + summary.md (baca dulu) + report
-lensa clean app.asar --out .lensa-out
-
-# 3. REA lewat gate: REA asli membaca salinan bersih, bukan mentah
-lensa rea app.asar -- analyze-javascript-application {file} --detail summary --evidence_output evidence.json
-
-# Budget token ketat: yang masuk konteks hanya focus view ringkas
-lensa clean app.asar --out .lensa-out --budget 4000
-
-# Shim: cegat perintah analisis REA secara transparan
-lensa shim install         # lalu taruh folder shim di depan PATH
-rea analyze-javascript-application app.asar   # otomatis dibersihkan dulu
-
-# MCP server untuk agent (tools: lensa_scan, lensa_clean, lensa_summary)
-lensa mcp
-```
-
-Hasil clean di folder out:
-
-- salinan bersih artefak (siap dibaca REA),
-- `summary.md` — ringkas ≤ ~2.000 token, **dibaca agent dulu**; berisi
-  verdict, temuan, yang dibuang, verifikasi, unknown, estimasi hemat token,
-- `report.json` + `report.md` — bukti lengkap: sha256 dan ukuran
-  sebelum/sesudah, temuan ber-offset, aksi, verifikasi, batas per format,
-- `quarantine/` — kode decoy/tak terjangkau yang dipindah keluar dari
-  jalur agent (untuk audit manusia, **jangan diberikan ke agent**),
-- `focus-view/` bila `--budget` terlampaui.
-
-Hasil clean di-cache berdasarkan sha256 artefak (`~/.cache/lensa-rea`),
-jadi run ulang artefak yang sama tidak mengulang kerja.
-
-## Cara kerja
-
-1. **Scan** — signature BLA asli (grup A unik BLA: stub `_blaS/_blaT`,
-   GUID canary tetap, corpus cognitive-armor, schema `bla-*/v1`, path
-   `enclave/shards/…`, tabel honey SQLite persis, dll; grup B khas yang
-   wajib kombinasi) + deteksi struktural: flood fungsi near-duplicate,
-   honey source map (sourceRoot scheme custom + mappings degenerate),
-   header ASAR tergembung, custom section WASM decoy, entri ZIP/APK
-   decoy, tabel trap SQLite, trailer setelah EOF.
-2. **Clean** — buang/karantina yang terbukti decoy: entri shard/decoy,
-   fungsi flood & tak terjangkau dari entry/exports (reachability),
-   deklarasi bermarker tak terujuk, honey map, custom section decoy,
-   tabel honey, trailer. JS di dalam ASAR/ZIP ikut dibersihkan.
-   Kode decoy yang **dirujuk** kode asli tidak dibuang — dilaporkan.
-3. **Verify** — ekuivalensi wajib sebelum klaim bersih: `node --check`,
-   daftar entri + hash isi ASAR/ZIP, `WebAssembly.validate`, digest
-   tabel asli SQLite, header ASAR di bawah cap REA 16 MiB. Gagal =
-   gate tertutup.
-4. **REA membaca salinan bersih** lewat wrapper `lensa rea`, shim, atau
-   path dari `summary.md`. Agent dilarang membaca mentah/quarantine
-   (diatur di skill `skills/lensa-rea/SKILL.md`).
-
-Estimasi token adalah heuristik terdokumentasi (teks ~bytes/4, biner
-~bytes/3) untuk perbandingan mentah-vs-bersih dan penegakan budget —
-bukan tokenizer asli.
-
-## Dukungan format (jujur)
-
-| Format | Scan | Clean | Verifikasi |
-|---|---|---|---|
-| JS/TS bundle | ✔ | ✔ decoy/flood/tak-terjangkau → karantina, honey `sourceMappingURL` dilepas | `node --check` + output fixture sama |
-| Source map | ✔ struktural | ✔ honey dibuang, valid dipertahankan | validasi JSON/struktur |
-| Electron ASAR | ✔ | ✔ entri decoy/shard dibuang, JS di dalam dibersihkan, header kompak | entri+hash sama, header < 16 MiB |
-| WASM | ✔ | ✔ custom section decoy dibuang, sisanya byte-identik | `WebAssembly.validate` |
-| ZIP / APK | ✔ | ✔ entri decoy/duplikat/trailer dibuang, JS di dalam dibersihkan | entri+hash sama; signature APK batal (analisis saja) |
-| SQLite | ✔ | ✔ tabel/view/index honey di-drop + VACUUM | digest tabel asli sama |
-| PNG/JPEG/PDF | ✔ trailer | ✔ trailer setelah EOF dipotong | akhir logis dipertahankan |
-| DEX | ✔ | ✘ scan saja di v1 (gate menutup bila terindikasi) | — |
-| Lainnya | marker teks | salin apa adanya | — |
-
-## Benchmark (simulasi setia-dokumentasi)
-
-bla-agents asli tidak dijalankan di lingkungan pengembangan ini, jadi
-fixture hardened disimulasikan mengikuti pola + marker persis yang
-didokumentasikan BLA (intensity *bankrupt*: 48.000 shard ASAR, corpus,
-canary, chaff, flood decoy, honey map). REA yang dipakai: **7.2.0 asli**.
-Reproduksi: `node examples/benchmark.mjs <dirKerja>`.
-
-| Ukuran | Mentah (hardened) | Bersih (LensaREA) |
-|---|---|---|
-| Artefak ASAR | 22.013.734 B, header 18.216.544 B, 48.004 entri | 782 B, header 140 B, 3 entri asli |
-| Estimasi token artefak | ~7.337.912 | ~261 (hemat ~100%) |
-| Skor scan LensaREA | 86/100 | — |
-| REA 7.2.0 `analyze-javascript-application` | **gagal** exit 1, 1,2 dtk — "ASAR header/index admission is limited to 16 MiB" | **sukses** exit 0, 3,1 dtk, output 12.671 B (~3.168 token est.) |
-| Runtime app | `SampleApp total=Rp40.500` | sama persis |
-
-Artinya pada fixture ini REA mentah tidak menghasilkan analisis sama
-sekali (kena cap), sedangkan lewat gate REA membaca salinan bersih dan
-selesai. Angka token adalah estimasi heuristik, bukan tagihan API.
-
-## Batasan
-
-- Bukan jaminan kebal BLA: shield yang dirujuk kode asli, enkripsi string
-  yang terikat seed, dan self-seal hanya dilaporkan, tidak dipaksa lepas.
-- DEX belum di-clean; APK bersih tidak bisa di-install (signature batal).
-- Reachability JS sederhana: rujukan dinamis (`eval`, refleksi) tidak
-  terlihat — karena itu kode tak terjangkau dikarantina, bukan dihapus,
-  dan hanya saat artefak terindikasi hardening.
-- Signature mengikuti BLA yang teramati saat v1 dibuat; BLA bisa berubah.
-
-## Publish (maintainer)
-
-Paket siap publish sebagai `lensa-rea` (`files` whitelist, bin ganda).
-Publish lewat GitHub Actions (`.github/workflows/publish.yml`): buat
-granular access token npm (read/write, bypass 2FA), simpan sebagai
-secret repo `NPM_TOKEN`, lalu jalankan workflow **Publish to npm**
-(manual via workflow_dispatch atau push tag `v*`). Workflow menjalankan
-tes dulu, lalu `npm publish --access public --provenance`.
-
-## Lisensi
-
-MIT.
+</div>
 
 ---
 
-## English summary
+## The problem
 
-**LensaREA** is a pre-token gate companion for REA (Reverse Engineer
-Anything) against BLA (Blind LLM Agents) anti-agent hardening. It scans
-an artifact you own or are authorized to analyze, removes/quarantines
-decoys (flood entries, honey source maps, canaries, shadow logic,
-unreachable code), verifies equivalence (syntax, entry lists/hashes,
-WASM validation, SQLite digests, ASAR header under REA's 16 MiB cap),
-and only then lets REA/your agent read the clean copy — fail-closed, so
-tokens are never burned on the raw hardened artifact. Includes a CLI
-(`lensa scan|clean|rea|shim|setup|mcp`), an agent skill, an MCP server,
-token estimates with `--budget` focus view, and hash caching. Node ≥ 22,
-zero dependencies, MIT.
+[REA](https://github.com/morluto/rea) (*Reverse Engineer Anything*) lets AI
+agents dissect software artifacts. [BLA](https://github.com/qybaihe/bla)
+(*Blind LLM Agents*) is its countermeasure: it hardens release builds so
+that agent analysis **burns tokens and reaches wrong conclusions**.
+
+BLA works in three moves:
+
+| Move | What it does |
+|---|---|
+| **Poison** | Honey source maps, canaries, and shadow logic that look real but aren't |
+| **Exhaust** | Floods that blow past analyzer budgets — e.g. an Electron ASAR header inflated beyond REA's 16 MiB admission cap |
+| **Hallucinate** | Decoys engineered to steer the agent down a false path |
+
+REA itself (including 7.2.0) improves general token efficiency with
+summaries, paging, and limit refusals — but it does not detect or strip
+BLA decoys *before* the agent reads them. By the time the agent notices,
+the tokens are already gone.
+
+## The idea
+
+LensaREA stands **in front of** REA. One principle: **prevention before
+tokens are spent.**
+
+```text
+                 ┌──────────────────────────────────────────────┐
+  raw artifact   │  LensaREA gate (local, zero tokens)          │   clean copy
+ ───────────────▶│                                              │───────────────▶ REA / agent
+  (maybe BLA-    │  1. scan    score + evidence + token est.    │
+   hardened)     │  2. clean   quarantine decoys, keep the real │
+                 │  3. verify  equivalence must hold, or STOP   │
+                 └──────────────────────────────────────────────┘
+                        fail-closed: on failure, nothing reaches
+                        the agent — never a silent raw fallback
+```
+
+- The agent **never reads the raw artifact** until scan, clean, and
+  verify have all passed.
+- If cleaning or verification fails, the gate **closes** and the process
+  stops. Raw fallback exists only behind the explicit `--allow-raw` flag.
+- The original file is **never modified**. You get a clean copy, a
+  short `summary.md` for the agent to read first, and a full evidence
+  report for humans.
+
+> **Scope:** artifacts you own or are authorized to analyze — security
+> audits, verifying your own builds, interoperability work, defensive
+> research. LensaREA is not a tool for pirating other people's software.
+
+## Quick start
+
+Requires **Node.js ≥ 22**. Zero external dependencies.
+
+```bash
+# One-time: register the agent skill + print the MCP config snippet
+npx lensa-rea setup
+
+# Or install globally (bins: lensa and lensa-rea)
+npm install -g lensa-rea
+lensa --version
+```
+
+### 1. Scan — is this artifact hardened?
+
+```bash
+lensa scan app.asar
+```
+
+Reports a BLA indication score (0–100), every finding with byte-offset
+evidence, and a raw token estimate — so you know the cost *before*
+paying it.
+
+### 2. Clean + verify — get a copy REA can actually read
+
+```bash
+lensa clean app.asar --out .lensa-out
+```
+
+Produces the clean artifact plus `summary.md` (≤ ~2,000 tokens — the
+agent reads this first), `report.json` / `report.md` with before/after
+hashes and sizes, and a `quarantine/` folder holding the decoys that
+were moved out of the agent's path.
+
+Tight token budget? Cap what reaches the context:
+
+```bash
+lensa clean app.asar --out .lensa-out --budget 4000
+```
+
+If the clean copy still exceeds the budget, the agent receives a compact
+`focus-view/` instead.
+
+### 3. Run REA through the gate
+
+```bash
+lensa rea app.asar -- analyze-javascript-application {file} \
+  --detail summary --evidence_output evidence.json
+```
+
+`{file}` is replaced with the clean copy's path. REA runs unmodified —
+it just never sees the poison.
+
+### Or make it transparent with the shim
+
+```bash
+lensa shim install     # then put the shim folder at the front of PATH
+rea analyze-javascript-application app.asar   # cleaned automatically first
+```
+
+The shim intercepts REA analysis commands, routes the artifact through
+the gate, and passes everything else through untouched. It never edits
+your shell profile.
+
+### Or plug it into your agent via MCP
+
+```bash
+lensa mcp
+```
+
+Stdio MCP server exposing `lensa_scan`, `lensa_clean`, and
+`lensa_summary`. `lensa setup` prints the config snippet and registers
+the bundled agent skill (`skills/lensa-rea/SKILL.md`), which teaches the
+agent the gate workflow — including the rule that it must never read the
+raw artifact or the quarantine folder.
+
+## Command reference
+
+| Command | What it does |
+|---|---|
+| `lensa scan <file\|dir> [--json]` | BLA score 0–100, evidence-backed findings, token estimate |
+| `lensa clean <file\|dir> --out <dir> [--budget <tokens>] [--allow-raw] [--no-cache] [--json]` | Clean copy + `summary.md` + reports; fail-closed |
+| `lensa rea <artifact> [gate flags] -- <REA args...>` | Gate first, then real REA on the clean copy (`{file}` placeholder) |
+| `lensa shim install\|uninstall\|status [--dir <dir>] [--rea-bin <path>]` | Transparent `rea` interception in a dedicated folder |
+| `lensa setup` | Register the agent skill, print MCP config |
+| `lensa mcp` | MCP stdio server (`lensa_scan`, `lensa_clean`, `lensa_summary`) |
+| `lensa --version` / `--help` | Version / usage |
+
+Clean results are cached by artifact SHA-256 (`~/.cache/lensa-rea`), so
+re-running the same artifact doesn't repeat the work.
+
+## How detection and cleaning work
+
+**Scan** combines real BLA signatures with structural analysis:
+
+- *Signatures* — BLA-unique markers (the `_blaS`/`_blaT` stubs, the fixed
+  canary GUID, cognitive-armor corpus, `bla-*/v1` schemas,
+  `enclave/shards/…` paths, exact honey SQLite tables, and more) plus
+  characteristic markers that only count in combination.
+- *Structure* — near-duplicate function floods, honey source maps
+  (custom `sourceRoot` scheme + degenerate mappings), inflated ASAR
+  headers, decoy WASM custom sections, decoy ZIP/APK entries, SQLite
+  trap tables, and trailers appended after EOF.
+
+**Clean** removes or quarantines only what is provably decoy: shard/decoy
+entries, flood functions, code unreachable from entry points/exports
+(reachability analysis), unreferenced marker declarations, honey maps,
+decoy custom sections, honey tables, and trailers. JavaScript inside
+ASAR/ZIP containers is cleaned too. Decoy code that real code *references*
+is **reported, not deleted** — the gate doesn't guess.
+
+**Verify** is mandatory before anything is called clean: `node --check`,
+ASAR/ZIP entry lists and content hashes, `WebAssembly.validate`, digests
+of the original SQLite tables, and the ASAR header back under REA's
+16 MiB cap. Any failure closes the gate.
+
+Token estimates are a documented heuristic (text ≈ bytes/4, binary ≈
+bytes/3) for raw-vs-clean comparison and budget enforcement — not a real
+tokenizer, and not an API bill.
+
+## Format support (honestly)
+
+| Format | Scan | Clean | Verification |
+|---|---|---|---|
+| JS/TS bundle | ✔ | ✔ decoy/flood/unreachable → quarantine, honey `sourceMappingURL` stripped | `node --check` + fixture output identical |
+| Source map | ✔ structural | ✔ honey dropped, valid maps kept | JSON/structure validation |
+| Electron ASAR | ✔ | ✔ decoy/shard entries dropped, inner JS cleaned, compact header | entries + hashes identical, header < 16 MiB |
+| WASM | ✔ | ✔ decoy custom sections dropped, rest byte-identical | `WebAssembly.validate` |
+| ZIP / APK | ✔ | ✔ decoy/duplicate entries and trailers dropped, inner JS cleaned | entries + hashes identical; APK signature invalidated (analysis only) |
+| SQLite | ✔ | ✔ honey tables/views/indexes dropped + `VACUUM` | original table digests identical |
+| PNG / JPEG / PDF | ✔ trailer | ✔ post-EOF trailer truncated | logical end preserved |
+| DEX | ✔ | ✘ scan-only in v1 (gate closes when indicated) | — |
+| Anything else | text markers | copied as-is | — |
+
+## Benchmark
+
+> **Methodology, honestly:** the real bla-agents tool was not run in the
+> development environment, so the hardened fixture is a simulation built
+> to BLA's documented patterns and exact markers (intensity *bankrupt*:
+> 48,000 ASAR shards, corpus, canary, chaff, decoy flood, honey map).
+> REA is the real **7.2.0**. Reproduce with
+> `node examples/benchmark.mjs <workdir>`.
+
+| Measure | Raw (hardened) | Clean (LensaREA) |
+|---|---|---|
+| ASAR artifact | 22,013,734 B · header 18,216,544 B · 48,004 entries | 782 B · header 140 B · 3 real entries |
+| Estimated artifact tokens | ~7,337,912 | ~261 |
+| LensaREA scan score | 86/100 | — |
+| REA 7.2.0 `analyze-javascript-application` | **fails** (exit 1) — "ASAR header/index admission is limited to 16 MiB" | **succeeds** (exit 0), 12,671 B output (~3,168 est. tokens) |
+| App runtime output | `SampleApp total=Rp40.500` | identical |
+
+On this fixture, raw REA produces no analysis at all — it dies on the
+header cap. Through the gate, REA reads the clean copy and finishes,
+and the app behaves exactly as before.
+
+## Limitations
+
+- **Not a guarantee against all BLA.** Shields referenced by real code,
+  seed-bound string encryption, and self-sealing are reported, not
+  forcibly stripped.
+- DEX is not cleaned yet; a cleaned APK can't be installed (signature
+  invalidated) — it's for analysis.
+- JS reachability is deliberately simple: dynamic references (`eval`,
+  reflection) are invisible to it. That's why unreachable code is
+  *quarantined, not deleted*, and only when the artifact actually shows
+  hardening indications.
+- Signatures track BLA as observed when v1 was built; BLA can change.
+
+## Development
+
+```bash
+git clone https://github.com/MHFADev/lensa-rea.git
+cd lensa-rea
+npm test        # node:test suite, zero dependencies to install
+```
+
+Releases publish from GitHub Actions (`.github/workflows/publish.yml`):
+tests run first, then `npm publish --access public --provenance` using
+the repo's `NPM_TOKEN` secret (granular token, read/write, bypass 2FA).
+Trigger manually via *workflow_dispatch* or by pushing a `v*` tag.
+
+Issues and pull requests are welcome — especially new BLA signatures,
+format cleaners, and verification strategies. Please keep the
+fail-closed contract: when in doubt, report, don't delete.
+
+## License
+
+[MIT](LICENSE) © MHFADev
+
+---
+
+## Ringkasan Bahasa Indonesia
+
+**LensaREA** adalah *pre-token gate* pendukung
+[REA](https://github.com/morluto/rea) melawan hardening anti-agent
+[BLA](https://github.com/qybaihe/bla) (*Blind LLM Agents*): honey source
+map, canary, shadow logic, dan flood decoy yang dibuat supaya analisis
+AI membakar token dan kesimpulannya meleset.
+
+Prinsipnya satu: **pencegahan sebelum token kemakan.** Artefak milik
+sendiri / yang berizin dianalisis di-scan, dibersihkan (decoy
+dikarantina keluar jalur agent), dan diverifikasi ekuivalensinya secara
+lokal — nol token — sebelum REA/agent membaca salinan bersihnya. Kalau
+clean/verify gagal, gate tertutup (*fail-closed*) dan proses berhenti,
+bukan jatuh ke artefak mentah. Original tidak pernah diubah.
+
+```bash
+npx lensa-rea setup        # daftarkan skill agent + snippet config MCP
+lensa scan app.asar        # skor indikasi BLA + bukti + estimasi token
+lensa clean app.asar --out .lensa-out   # salinan bersih + summary.md
+lensa rea app.asar -- analyze-javascript-application {file}
+```
+
+Format yang dibersihkan + diverifikasi: JS/TS, source map, Electron
+ASAR, WASM, ZIP/APK, SQLite, trailer PNG/JPEG/PDF (DEX baru scan saja).
+Dilengkapi shim `rea`, MCP server, skill agent, budget token dengan
+focus view, dan cache hash. Node ≥ 22, zero dependency, lisensi MIT.
