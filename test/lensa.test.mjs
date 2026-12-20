@@ -416,3 +416,35 @@ test('setup: daftar skill ke HOME sementara, tidak menimpa isi berbeda', async (
   assert.match(r2.stdout, /tidak ditimpa/);
   assert.equal(readFileSync(join(dir, '.agents', 'skills', 'lensa-rea', 'SKILL.md'), 'utf8'), 'punya user');
 });
+
+test('MBA folding + guard decoy: konstanta terbaca, semantik sama', async () => {
+  const { cleanJs, foldMbaConstants } = await import('../src/formats/js.mjs');
+  // Ekspresi MBA murni-konstan dari pola BLA asli
+  const mba = foldMbaConstants('const x = Math.imul(3459913493, Math.imul(12345, 6789) + 4139416822) + 3183322578 | 0;');
+  assert.equal(mba.folded, 1);
+  assert.match(mba.text, /const x =\s*\(-?\d+\);/);
+  // Ekspresi bervariabel TIDAK dilipat
+  const varExpr = foldMbaConstants('const y = Math.imul(seed ^ 112, seed ^ 112) & 7;');
+  assert.equal(varExpr.folded, 0);
+  assert.equal(varExpr.text, 'const y = Math.imul(seed ^ 112, seed ^ 112) & 7;');
+
+  const src = `
+function decoyA(x) { return x + 1; }
+function decoyB(x) { return x + 2; }
+var seed = (decoyA.length >= 0 && decoyB.length >= 0 && typeof decoyA === "function") ? 7 : 0;
+const PROMO = { NGOPI20: Math.imul(999331, Math.imul(77, 131) + 555) | 0 };
+console.log(seed + ':' + PROMO.NGOPI20);
+`;
+  const cleaned = cleanJs(src, { quarantineUnreachable: true });
+  assert.ok(!cleaned.text.includes('decoyA.length'), 'ikatan length lepas');
+  assert.ok(!cleaned.text.includes('typeof decoyA'), 'guard typeof terlipat');
+  assert.match(cleaned.text, /NGOPI20:\s*\(-?\d+\)/, 'konstanta MBA jadi literal');
+  const dir = tmp();
+  const f = join(dir, 'mba.js');
+  writeFileSync(f, cleaned.text);
+  const out = spawnSync(process.execPath, [f], { encoding: 'utf8' });
+  assert.equal(out.status, 0, out.stderr);
+  const orig = join(dir, 'orig.js');
+  writeFileSync(orig, src);
+  assert.equal(out.stdout, spawnSync(process.execPath, [orig], { encoding: 'utf8' }).stdout);
+});

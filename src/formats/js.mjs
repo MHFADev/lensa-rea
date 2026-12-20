@@ -141,10 +141,179 @@ export function reachableFunctions(text, fns = listFunctions(text)) {
   return reachable;
 }
 
+// ---------- MBA constant folding ----------
+// BLA meng-encode konstanta numerik sebagai ekspresi Math.imul murni
+// (tanpa variabel). Ekspresi seperti itu terbukti konstan: nilainya bisa
+// dihitung statis dan diganti literalnya tanpa mengubah semantik.
+// Parser recursive-descent kecil — TIDAK memakai eval.
+function evalConstExpr(src) {
+  const tokens = src.match(/Math\.imul|0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?|>>>|>>|<<|[()+\-*/^&|~%,]/g);
+  if (!tokens || tokens.join('').replace(/\s/g, '') !== src.replace(/\s/g, '')) return null;
+  let pos = 0;
+  const peek = () => tokens[pos];
+  function parseExpr() { // |
+    let v = parseXor();
+    while (peek() === '|') { pos++; v = v | parseXor(); }
+    return v;
+  }
+  function parseXor() {
+    let v = parseAnd();
+    while (peek() === '^') { pos++; v = v ^ parseAnd(); }
+    return v;
+  }
+  function parseAnd() {
+    let v = parseShift();
+    while (peek() === '&') { pos++; v = v & parseShift(); }
+    return v;
+  }
+  function parseShift() {
+    let v = parseAdd();
+    while (['<<', '>>', '>>>'].includes(peek())) {
+      const op = tokens[pos++];
+      const r = parseAdd();
+      v = op === '<<' ? v << r : op === '>>' ? v >> r : v >>> r;
+    }
+    return v;
+  }
+  function parseAdd() {
+    let v = parseMul();
+    while (peek() === '+' || peek() === '-') {
+      const op = tokens[pos++];
+      const r = parseMul();
+      v = op === '+' ? v + r : v - r;
+    }
+    return v;
+  }
+  function parseMul() {
+    let v = parseUnary();
+    while (peek() === '*' || peek() === '%' || peek() === '/') {
+      const op = tokens[pos++];
+      const r = parseUnary();
+      v = op === '*' ? v * r : op === '%' ? v % r : v / r;
+    }
+    return v;
+  }
+  function parseUnary() {
+    if (peek() === '-') { pos++; return -parseUnary(); }
+    if (peek() === '~') { pos++; return ~parseUnary(); }
+    if (peek() === '+') { pos++; return +parseUnary(); }
+    return parsePrimary();
+  }
+  function parsePrimary() {
+    const t = tokens[pos++];
+    if (t === '(') { const v = parseExpr(); if (tokens[pos++] !== ')') throw new Error('paren'); return v; }
+    if (t === 'Math.imul') {
+      if (tokens[pos++] !== '(') throw new Error('imul');
+      const a = parseExpr();
+      if (tokens[pos++] !== ',') throw new Error('imul,');
+      const b = parseExpr();
+      if (tokens[pos++] !== ')') throw new Error('imul)');
+      return Math.imul(a, b);
+    }
+    const num = Number(t);
+    if (Number.isNaN(num)) throw new Error('num');
+    return num;
+  }
+  try {
+    const v = parseExpr();
+    if (pos !== tokens.length || !Number.isFinite(v)) return null;
+    return v;
+  } catch { return null; }
+}
+
+/**
+ * Lipat ekspresi MBA murni-konstan (mengandung Math.imul, tanpa variabel)
+ * menjadi literal nilainya. Mengembalikan {text, folded}.
+ */
+export function foldMbaConstants(text) {
+  let folded = 0;
+  let out = '';
+  let i = 0;
+  const allowed = /[0-9a-fA-FxX.,()+\-*/^&|<>~% \t]/;
+  while (i < text.length) {
+    const idx = text.indexOf('Math.imul(', i);
+    if (idx < 0) { out += text.slice(i); break; }
+    // perluas span ke kiri/kanan selama karakter aritmetika konstan
+    let start = idx;
+    while (start > i && allowed.test(text[start - 1]) && !/[0-9a-fA-FxX.]/.test(text[start - 1])) start--;
+    // span kiri hanya operator/kurung; jangan telan identifier
+    let end = idx;
+    let depth = 0;
+    while (end < text.length) {
+      const c = text[end];
+      if (text.startsWith('Math.imul', end)) { end += 9; continue; }
+      if (!allowed.test(c)) break;
+      if (c === '(') depth++;
+      else if (c === ')') { if (depth === 0) break; depth--; }
+      end++;
+    }
+    const span = text.slice(start, end).trim();
+    const value = span.includes('Math.imul') ? evalConstExpr(span) : null;
+    if (value === null || !Number.isInteger(value)) {
+      out += text.slice(i, idx + 10);
+      i = idx + 10;
+      continue;
+    }
+    out += text.slice(i, start) + `(${value})`;
+    i = end;
+    folded++;
+  }
+  return { text: out, folded };
+}
+
+/**
+ * BLA mengikat decoy ke kode asli lewat rantai `decoyFn.length >= 0 && ...`
+ * di ekspresi seed, supaya reachability menganggap decoy terjangkau.
+ * Untuk fungsi terdeklarasi, `fn.length >= 0` selalu true — menggantinya
+ * dengan `true` terbukti tidak mengubah semantik dan melepas ikatannya.
+ */
+export function stripFunctionLengthGuards(text, fns = listFunctions(text)) {
+  let stripped = 0;
+  let out = text;
+  for (const fn of fns) {
+    const re = new RegExp(`\\b${fn.name.replace(/\$/g, '\\$')}\\.length\\s*>=\\s*0\\b`, 'g');
+    out = out.replace(re, () => { stripped++; return 'true'; });
+  }
+  return { text: out, stripped };
+}
+
+/**
+ * `typeof declaredFn === "function"` selalu true (dan perbandingan tipe
+ * lain selalu false) untuk deklarasi fungsi yang terlihat. Melipatnya
+ * melepas ikatan tekstual decoy tanpa mengubah semantik.
+ */
+export function foldTypeofFunctionGuards(text, fns = listFunctions(text)) {
+  let folded = 0;
+  let out = text;
+  for (const fn of fns) {
+    const name = fn.name.replace(/\$/g, '\\$');
+    const re = new RegExp(`typeof\\s+${name}\\s*(===|!==|==|!=)\\s*["'](function|number|string|object|undefined|boolean|symbol|bigint)["']`, 'g');
+    out = out.replace(re, (whole, op, type) => {
+      folded++;
+      const isFn = type === 'function';
+      const eq = op === '===' || op === '==';
+      return String(eq ? isFn : !isFn);
+    });
+  }
+  return { text: out, folded };
+}
+
 export function cleanJs(text, { quarantineUnreachable = false } = {}) {
   const actions = [];
   const notes = [];
   const quarantined = [];
+  if (quarantineUnreachable) {
+    const guards = stripFunctionLengthGuards(text);
+    if (guards.stripped) {
+      text = guards.text;
+      actions.push(`lepas ${guards.stripped} ikatan decoy fn.length>=0 (selalu true, semantik sama)`);
+    }
+    const typeofGuards = foldTypeofFunctionGuards(text);
+    if (typeofGuards.folded) {
+      text = typeofGuards.text;
+      actions.push(`lipat ${typeofGuards.folded} guard typeof fungsi terdeklarasi jadi konstanta`);
+    }
+  }
   const fns = listFunctions(text);
   const remove = new Map(); // start -> {end, reason, name}
   const reachable = quarantineUnreachable ? reachableFunctions(text, fns) : null;
@@ -231,6 +400,14 @@ export function cleanJs(text, { quarantineUnreachable = false } = {}) {
     }
     return whole;
   });
+
+  if (quarantineUnreachable) {
+    const mba = foldMbaConstants(out);
+    if (mba.folded) {
+      out = mba.text;
+      actions.push(`lipat ${mba.folded} ekspresi MBA murni-konstan jadi literal`);
+    }
+  }
 
   return { text: out, actions, notes, quarantined, removedBytes: text.length - out.length };
 }

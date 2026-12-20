@@ -267,10 +267,15 @@ Raw numbers: [`benchmark/real-bla-results.json`](benchmark/real-bla-results.json
 | **B — LensaREA + REA** | ✅ exit 0, scan 86/100, clean copy 365 KB (−98% est. tokens), `summary.md` ~416 est. tokens | 47.9 s | **6/10 literal, 10/10 with an execution probe** |
 
 Honest notes: real BLA MBA-encodes some numeric constants, so literal
-reading finds 6/10 facts; executing the clean copy with a constant dump
-recovers all of them. The clean copy is still 365 KB — referenced decoy
-corpus inside `main.js` is reported, not force-stripped — but the agent
-reads the ~416-token summary first and never touches the raw 24.3 MB.
+reading of the v1.0.1 clean copy found 6/10 facts; executing it with a
+constant dump recovered all of them. Since v1.1.0 the cleaner folds
+pure-constant MBA expressions back to literals (e.g. the free-shipping
+threshold reads `:(150000)` again) and unbinds decoy `fn.length>=0` /
+`typeof` guards — same artifact now cleans to 354,601 bytes
+(~118,201 est. tokens, 99% saved) with identical runtime output.
+Referenced decoy corpus inside `main.js` is still reported, not
+force-stripped, but the agent reads the ~416-token summary first and
+never touches the raw 24.3 MB.
 Runtime equivalence held in every test:
 `WarungPOS total=Rp74.438 poin=148` before and after.
 
@@ -296,7 +301,7 @@ Runtime equivalence held in every test:
 - [x] Blind tests vs simulated and real BLA, published with raw numbers
 - [ ] DEX cleaning (currently scan-only)
 - [ ] Strip referenced decoy corpus when provably inert
-- [ ] MBA constant folding in the clean copy (literal 10/10)
+- [x] MBA constant folding in the clean copy (v1.1.0: pure-constant `Math.imul` expressions folded to literals, decoy `fn.length>=0`/`typeof` guards unbound)
 - [ ] More format cleaners (Python, native binaries) with verification
 
 ## Contributing
