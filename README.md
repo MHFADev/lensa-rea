@@ -223,6 +223,30 @@ On this fixture, raw REA produces no analysis at all — it dies on the
 header cap. Through the gate, REA reads the clean copy and finishes,
 and the app behaves exactly as before.
 
+### Blind test: copy an app you know nothing about
+
+A stricter test with a fresh, original app (**WarungPOS**, a coffee-shop
+pricing engine in an Electron-style ASAR) and a maximum-intensity shield
+(60,000 enclave shards, 300 decoy functions, shadow pricing logic with
+wrong constants, honey source map, canary, chaff — 27.6 MB artifact,
+22.8 MB ASAR header, ~9.19M estimated tokens). The analyst knows nothing
+about BLA and must reconstruct the app from REA output alone, scored
+against a 10-fact ground-truth checklist (tax rate, promo codes, member
+tiers, happy hour, points, free-shipping threshold, …).
+Reproduce: `node benchmark/blind-test.mjs` — raw numbers in
+[`benchmark/blind-test-results.json`](benchmark/blind-test-results.json).
+
+![Blind test benchmark](benchmark/blind-test.png)
+
+| Phase | Result | Time | Checklist |
+|---|---|---|---|
+| **A — REA only** | ❌ exit 1, ASAR header cap 16 MiB | 1.4 s | **0/10** — copy impossible |
+| **A2 — REA, cap raised** (`REA_ASAR_MAX_HEADER_BYTES`, REA's own suggested workaround) | ❌ exit 1, resource constraint | 132.5 s | **0/10** — copy impossible |
+| **B — LensaREA + REA** | ✅ exit 0, clean copy 2.5 KB, header 224 B, `summary.md` ~467 est. tokens | 5.2 s | **10/10** — copy complete |
+
+Runtime equivalence held: original and cleaned app both print
+`WarungPOS total=Rp74.438 poin=148`.
+
 ## Limitations
 
 - **Not a guarantee against all BLA.** Shields referenced by real code,

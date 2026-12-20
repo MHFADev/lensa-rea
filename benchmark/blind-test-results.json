@@ -1,0 +1,92 @@
+{
+  "app": "WarungPOS (original sample, Electron-style ASAR)",
+  "shield": "BLA simulation, documented patterns, maximum intensity: 60,000 enclave shards, 300 decoy functions, shadow pricing, honey source map, canary, chaff",
+  "reaVersion": "7.2.0",
+  "hardened": {
+    "bytes": 27565380,
+    "headerBytes": 22777964,
+    "entries": 60005,
+    "tokensEst": 9188460
+  },
+  "phaseA_reaOnly": {
+    "exitCode": 1,
+    "ms": 1414,
+    "outputBytes": 3011,
+    "outputTokensEst": 753,
+    "firstLines": [
+      "error: JavaScript application analysis failed",
+      "code: partial",
+      "category: partial",
+      "message: \"ASAR header/index admission is limited to 16 MiB / 16777216 bytes. On MCP, call update_analysis_settings with setting asar.max_header_bytes, action set, and a value in bytes up to 256 MiB / 268435456 bytes (default 16 MiB / 16777216 bytes), then retry the original request. It applies to the next operation without restarting REA. For CLI or future REA processes, set REA_ASAR_MAX_HEADER_BYTES in the launch environment. Selecting fewer sources or narrowing an internal path does not bypass header admission, because the archive index is read before any member can be selected. Raising max_heap_mb or available host memory does not raise it. Alternatively, analyze an extracted application directory, which does not admit an ASAR header. Repeating the unchanged request fails the same way.\""
+    ],
+    "checklist": {
+      "found": 0,
+      "total": 10,
+      "facts": []
+    }
+  },
+  "phaseA2_reaRaisedCap": {
+    "exitCode": 1,
+    "ms": 132547,
+    "outputBytes": 3706,
+    "outputTokensEst": 927,
+    "firstLines": [
+      "code: resource_constraint",
+      "category: resource_constraint",
+      "message: The temporary storage could not stage the TOON result. The original result was not written.",
+      "retryable: true"
+    ],
+    "checklist": {
+      "found": 0,
+      "total": 10,
+      "facts": []
+    }
+  },
+  "scan": {
+    "score": 86,
+    "verdict": "sangat terindikasi hardening anti-agent (BLA-style)"
+  },
+  "cleaned": {
+    "bytes": 2503,
+    "headerBytes": 224,
+    "keptEntries": 4,
+    "tokensEst": 835,
+    "tokensSavedPct": 100,
+    "status": "cleaned",
+    "summaryBytes": 1399,
+    "summaryTokensEst": 467
+  },
+  "phaseB_lensaPlusRea": {
+    "exitCode": 0,
+    "ms": 5202,
+    "outputBytes": 12731,
+    "outputTokensEst": 3183,
+    "firstLines": [
+      "summary:",
+      "  evidence_id: ev_4ce3a216368a25c9b664c5e61c6c0311eaf1e1012975e8453b0983a8656487c3",
+      "  evidence_format: 2",
+      "  subject:"
+    ],
+    "checklist": {
+      "found": 10,
+      "total": 10,
+      "facts": [
+        "PAJAK_PPN = 0.11",
+        "POIN_PER_RIBU = 2",
+        "GRATIS_ONGKIR_MIN = 150000",
+        "promo NGOPI20 = 20%",
+        "promo SANTAI10 = 10%",
+        "tier EMAS = 15%",
+        "tier PERAK = 5%",
+        "happy hour 14-17 diskon 25%",
+        "ongkir dasar 12000",
+        "diskon diambil yang terbesar (Math.max)"
+      ]
+    }
+  },
+  "runtimeEquivalence": {
+    "original": "WarungPOS total=Rp74.438 poin=148",
+    "cleaned": "WarungPOS total=Rp74.438 poin=148",
+    "same": true
+  }
+}
