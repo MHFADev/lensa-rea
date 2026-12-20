@@ -209,6 +209,13 @@ of the original SQLite tables, and the ASAR header back under REA's
 
 ## Benchmark
 
+![Benchmark results](benchmark/benchmark.gif)
+
+Every number in this image is rendered directly from the result JSON
+files by `benchmark/make-benchmark-image.py` — nothing is hand-typed,
+so the picture cannot drift from the data. Static version:
+[`benchmark/benchmark.png`](benchmark/benchmark.png).
+
 All numbers below are measured, with REA **7.2.0**. Token figures are
 the documented estimate, not an API bill.
 
