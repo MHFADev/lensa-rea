@@ -226,7 +226,7 @@ test('CLI: --version, scan --json, wrapper rea meneruskan path bersih + exit cod
   const bin = join(ROOT, 'bin', 'lensa.mjs');
 
   const ver = spawnSync(process.execPath, [bin, '--version'], { encoding: 'utf8' });
-  assert.match(ver.stdout, /lensa 1\.0\.0/);
+  assert.match(ver.stdout, /lensa \d+\.\d+\.\d+ \(LensaREA\)/);
 
   const scan = spawnSync(process.execPath, [bin, 'scan', file, '--json'], { encoding: 'utf8' });
   assert.equal(scan.status, 0);
