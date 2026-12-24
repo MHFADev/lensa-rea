@@ -134,7 +134,37 @@ export function cleanAsar(buf) {
   }
   const quarantined = [];
   const dropGroups = new Map();
+  // Flood entri bernomor berurutan (teknik BLA >=3.13: 48.000 entri
+  // static/media/.../catalog-..._<i>.json tanpa marker nama lama).
+  // Generik tapi berpagar ketat: hanya bila arsip sudah terbukti BLA
+  // (header melewati budget analyzer atau ada entri bermarker), grup
+  // template >=1.000 entri, dan prefix-nya tidak dirujuk entri lain.
+  const templateOf = (p) => p.replace(/\d+/g, '#');
+  const templateGroups = new Map();
   for (const e of parsed.entries) {
+    const t = templateOf(e.path);
+    const g = templateGroups.get(t) ?? [];
+    g.push(e);
+    templateGroups.set(t, g);
+  }
+  const blaEvidence = parsed.headerPickleSize > ASAR_HEADER_BUDGET ||
+    parsed.entries.some((e) => matchNameMarker(e.path));
+  const floodPaths = new Set();
+  if (blaEvidence) {
+    const otherText = parsed.entries
+      .filter((e) => /\.(mjs|cjs|js|json|html)$/i.test(e.path) && e.size <= 4 * 1024 * 1024)
+      .map((e) => contents.get(e.path)?.toString('utf8') ?? '')
+      .join('\n');
+    for (const [t, group] of templateGroups) {
+      if (group.length < 1000) continue;
+      const prefix = group[0].path.split('/').slice(0, 2).join('/');
+      if (prefix && otherText.includes(prefix)) continue;
+      for (const e of group) floodPaths.add(e.path);
+      actions.push(`buang flood ${group.length} entri bernomor berurutan (template ${t.slice(0, 90)}…)`);
+    }
+  }
+  for (const e of parsed.entries) {
+    if (floodPaths.has(e.path)) continue;
     const marker = matchNameMarker(e.path);
     if (marker) {
       const g = dropGroups.get(marker.id) ?? { count: 0, bytes: 0, example: e.path.slice(0, 90) };
