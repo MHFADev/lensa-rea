@@ -1,7 +1,7 @@
 // Pipeline inti LensaREA: scan -> clean -> verify -> laporan bukti.
 // Original tidak pernah diubah; salinan bersih ditulis ke folder out.
-import { readFileSync, writeFileSync, mkdirSync, statSync, readdirSync, existsSync, renameSync, cpSync } from 'node:fs';
-import { join, dirname, basename, relative, resolve } from 'node:path';
+import { readFileSync, writeFileSync, mkdirSync, statSync, readdirSync, existsSync, renameSync, cpSync, realpathSync } from 'node:fs';
+import { join, dirname, basename, relative, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { tokenSavings, estimateTokens } from './tokens.mjs';
 import { createHash as createHashForCache } from 'node:crypto';
@@ -15,7 +15,7 @@ import { scanZip, cleanZip } from './formats/zip.mjs';
 import { scanSqlite, cleanSqlite } from './formats/sqlite.mjs';
 import { scanGeneric, cleanGeneric, scanDex } from './formats/generic.mjs';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 
 export const FORMAT_LIMITS = {
   js: 'clean: buang fungsi decoy/flood tak terujuk + lepas honey sourceMappingURL; kode decoy yang dirujuk kode asli hanya dilaporkan',
@@ -34,6 +34,42 @@ export const FORMAT_LIMITS = {
 };
 
 const SKIP_DIRS = new Set(['node_modules', '.git', '.bla-hardened']);
+
+/** Path kanonis: realpath bila ada, kalau belum ada realpath leluhur terdekat
+ * yang ada + sisa path. Menangkal symlink yang menunjuk balik ke target. */
+function canonicalPath(p) {
+  let cur = resolve(p);
+  const rest = [];
+  while (!existsSync(cur)) {
+    const parent = dirname(cur);
+    if (parent === cur) break;
+    rest.unshift(basename(cur));
+    cur = parent;
+  }
+  try { cur = realpathSync(cur); } catch { /* pakai resolve apa adanya */ }
+  return rest.length ? join(cur, ...rest) : cur;
+}
+
+const isInside = (child, parent) => child === parent || child.startsWith(parent + sep);
+
+/**
+ * Jaga janji "original tidak pernah diubah" di level library (bukan hanya
+ * CLI): folder out tidak boleh sama/di dalam target, dan salinan file
+ * tidak boleh menimpa file originalnya sendiri.
+ */
+export function assertOutSafe(target, outDir) {
+  const abs = canonicalPath(target);
+  const outAbs = canonicalPath(outDir);
+  const st = statSync(abs);
+  if (st.isDirectory()) {
+    if (isInside(outAbs, abs)) {
+      throw new Error('folder out tidak boleh sama/di dalam target (original tidak boleh diubah)');
+    }
+  } else if (join(outAbs, basename(abs)) === abs || outAbs === abs) {
+    throw new Error('folder out akan menimpa file original (original tidak boleh diubah)');
+  }
+  return { abs, outAbs };
+}
 
 function walk(dir, base = dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -102,6 +138,9 @@ function nodeCheck(file) {
  * artefak mentah dan membakar token, kecuali opts.allowRaw eksplisit.
  */
 export async function cleanFile(inputPath, outPath, opts = {}) {
+  if (canonicalPath(outPath) === canonicalPath(inputPath)) {
+    throw new Error('outPath sama dengan file original (original tidak boleh diubah)');
+  }
   const buf = readFileSync(inputPath);
   const scan = await scanBuffer(buf, basename(inputPath), inputPath);
   const result = {
@@ -282,8 +321,7 @@ function cacheKeyFor(abs, st, opts) {
  * tanpa --allow-raw. Cache berdasarkan sha256 artefak.
  */
 export async function cleanPath(target, outDir, opts = {}) {
-  const abs = resolve(target);
-  const outAbs = resolve(outDir);
+  const { abs, outAbs } = assertOutSafe(target, outDir);
   const st = statSync(abs);
 
   // --- Cache hash: artefak sama tidak diulang, mentah tidak dibaca ulang
