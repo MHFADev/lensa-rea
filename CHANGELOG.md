@@ -4,6 +4,14 @@ All notable changes to LensaREA are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.2] - 2026-12-25
+
+### Fixed
+
+- Version string: the 1.2.1 npm package still reported `lensa 1.2.0`
+  because `src/index.mjs` was missing from the release upload. No
+  functional change from 1.2.1.
+
 ## [1.2.1] - 2026-12-24
 
 ### Fixed
