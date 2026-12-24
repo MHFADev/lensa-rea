@@ -106,6 +106,39 @@ test('ASAR: entri decoy dibuang, header kompak, entri asli utuh', async () => {
   assert.ok(r.sizeAfter < r.sizeBefore / 4);
 });
 
+test('ASAR: flood entri bernomor gaya BLA 3.13 dibuang, aset bernomor sah dipertahankan', async () => {
+  const dir = tmp();
+  const flood = Array.from({ length: 1200 }, (_, i) => ({
+    path: `static/media/036c02fb/batch-${Math.floor(i / 100)}/catalog-4bb-res-730-ref-a3d-pkg-5f9-seg-05d-res-21a_${i}.json`,
+    data: Buffer.from(JSON.stringify({ id: i, bucket: '036c02fb', bundled: true })), node: {},
+  }));
+  const entries = [
+    { path: 'package.json', data: Buffer.from('{"name":"sample","main":"main.js"}'), node: {} },
+    { path: 'main.js', data: Buffer.from('console.log("halo");'), node: {} },
+    { path: 'enclave/hardware-tee-bridge.js', data: Buffer.from('// bridge'), node: {} },
+    ...flood,
+  ];
+  const file = join(dir, 'app.asar');
+  writeFileSync(file, buildAsar(entries));
+  const report = await cleanPath(file, join(dir, 'out'));
+  const parsed = parseAsar(readFileSync(report.results[0].output));
+  assert.deepEqual(parsed.entries.map((e) => e.path).sort(), ['main.js', 'package.json']);
+  // Tanpa bukti BLA, 1.200 aset bernomor yang dirujuk kode asli dipertahankan.
+  const legit = [
+    { path: 'package.json', data: Buffer.from('{"name":"sample","main":"main.js"}'), node: {} },
+    { path: 'main.js', data: Buffer.from('const p = "assets/frames/frame_";'), node: {} },
+    ...Array.from({ length: 1200 }, (_, i) => ({
+      path: `assets/frames/frame_${i}.json`,
+      data: Buffer.from(JSON.stringify({ id: i })), node: {},
+    })),
+  ];
+  const file2 = join(dir, 'legit.asar');
+  writeFileSync(file2, buildAsar(legit));
+  const report2 = await cleanPath(file2, join(dir, 'out2'));
+  const parsed2 = parseAsar(readFileSync(report2.results[0].output));
+  assert.equal(parsed2.entries.length, 1202);
+});
+
 test('WASM: custom section decoy dibuang, tetap valid', async () => {
   const dir = tmp();
   const leb = (n) => { const b = []; do { let x = n & 0x7f; n >>= 7; if (n) x |= 0x80; b.push(x); } while (n); return Buffer.from(b); };
