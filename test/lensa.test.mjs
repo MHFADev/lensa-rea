@@ -448,3 +448,92 @@ console.log(seed + ':' + PROMO.NGOPI20);
   writeFileSync(orig, src);
   assert.equal(out.stdout, spawnSync(process.execPath, [orig], { encoding: 'utf8' }).stdout);
 });
+
+test('MCP annotations: lengkap, boolean, jujur per tool', async () => {
+  const { TOOLS } = await import('../src/mcp.mjs');
+  const byName = Object.fromEntries(TOOLS.map((t) => [t.name, t]));
+  assert.deepEqual(Object.keys(byName).sort(), ['lensa_clean', 'lensa_scan', 'lensa_summary']);
+  for (const tool of TOOLS) {
+    for (const hint of ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint']) {
+      assert.equal(typeof tool.annotations[hint], 'boolean', `${tool.name}.${hint} wajib boolean eksplisit`);
+    }
+    assert.equal(tool.annotations.openWorldHint, false, `${tool.name} lokal saja, tanpa network`);
+    assert.equal(tool.inputSchema.additionalProperties, false, `${tool.name} menolak argumen asing`);
+  }
+  // scan + summary hanya membaca
+  for (const name of ['lensa_scan', 'lensa_summary']) {
+    assert.deepEqual(
+      [byName[name].annotations.readOnlyHint, byName[name].annotations.destructiveHint,
+       byName[name].annotations.idempotentHint],
+      [true, false, true], name);
+  }
+  // clean menulis/menimpa folder out, tapi original tidak diubah
+  assert.deepEqual(
+    [byName.lensa_clean.annotations.readOnlyHint, byName.lensa_clean.annotations.destructiveHint,
+     byName.lensa_clean.annotations.idempotentHint],
+    [false, true, true]);
+});
+
+test('MCP validasi argumen + summary + gate fail-closed lewat MCP', async () => {
+  const dir = tmp();
+  const file = join(dir, 'app.js');
+  writeFileSync(file, hardenedJs());
+  const rusak = join(dir, 'rusak.zip');
+  writeFileSync(rusak, Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(200, 7)]));
+  const bin = join(ROOT, 'bin', 'lensa.mjs');
+  const call = (id, name, args) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });
+  const input = [
+    call(1, 'lensa_scan', {}),
+    call(2, 'lensa_scan', { path: 42 }),
+    call(3, 'lensa_clean', { path: file, budget: -5 }),
+    call(4, 'lensa_clean', { path: file, allowRaw: 'yes' }),
+    call(5, 'lensa_clean', { path: file, out: join(dir, 'out'), budget: 100000 }),
+    call(6, 'lensa_summary', { out: join(dir, 'out') }),
+    call(7, 'lensa_clean', { path: rusak, out: join(dir, 'out-rusak') }),
+    call(8, 'lensa_scan', { path: file, asing: true }),
+  ].map((o) => JSON.stringify(o)).join('\n') + '\n';
+  const r = spawnSync(process.execPath, [bin, 'mcp'],
+    { input, encoding: 'utf8', timeout: 30000, env: { ...process.env, HOME: dir } });
+  const res = r.stdout.trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(res.length, 8);
+  for (const i of [0, 1, 2, 3, 7]) assert.equal(res[i].result.isError, true, `respons ${i + 1} harus error validasi`);
+  assert.match(res[4].result.content[0].text, /Summary LensaREA/);
+  assert.match(res[5].result.content[0].text, /Summary LensaREA/, 'lensa_summary membaca summary.md');
+  // Gate tertutup: summary menyatakan fail-closed dan tidak memberi path mentah untuk REA
+  assert.match(res[6].result.content[0].text, /DITUTUP \(fail-closed/);
+  assert.ok(!res[6].result.content[0].text.includes(`Path untuk REA: ${rusak}`),
+    'path mentah tidak boleh diberikan saat gate tertutup');
+});
+
+test('guard original: out sama/di dalam target dan menimpa file ditolak', async () => {
+  const dir = tmp();
+  const { mkdirSync, symlinkSync } = await import('node:fs');
+  const app = join(dir, 'app');
+  mkdirSync(app, { recursive: true });
+  writeFileSync(join(app, 'main.js'), 'console.log(1);\n');
+  await assert.rejects(() => cleanPath(app, app, { cache: false }), /tidak boleh sama\/di dalam target/);
+  await assert.rejects(() => cleanPath(app, join(app, 'out'), { cache: false }), /tidak boleh sama\/di dalam target/);
+  // Symlink out yang menunjuk balik ke target juga ditolak
+  const link = join(dir, 'link-out');
+  symlinkSync(app, link);
+  await assert.rejects(() => cleanPath(app, link, { cache: false }), /tidak boleh sama\/di dalam target/);
+
+  const file = join(dir, 'solo.js');
+  writeFileSync(file, 'console.log(2);\n');
+  const before = sha256(readFileSync(file));
+  await assert.rejects(() => cleanPath(file, dir, { cache: false }), /menimpa file original/);
+  await assert.rejects(() => cleanFile(file, file), /sama dengan file original/);
+  assert.equal(sha256(readFileSync(file)), before, 'original utuh setelah penolakan');
+  assert.equal(readFileSync(join(app, 'main.js'), 'utf8'), 'console.log(1);\n');
+});
+
+test('ZIP inflate dibatasi ukuran deklarasi (anti zip-bomb/header bohong)', async () => {
+  const { extractEntry } = await import('../src/formats/zip.mjs');
+  const zip = buildZip([{ name: 'big.txt', data: Buffer.alloc(100_000, 0x61) }]);
+  const parsed = parseZip(zip);
+  const entry = parsed.entries[0];
+  assert.equal(extractEntry(zip, entry).length, 100_000);
+  // Central directory berbohong: deklarasi jauh lebih kecil dari isi asli
+  assert.throws(() => extractEntry(zip, { ...entry, size: 10 }), /./);
+  assert.throws(() => extractEntry(zip, { ...entry, compSize: entry.compSize + 9999 }), /terpotong/);
+});
