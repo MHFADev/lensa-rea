@@ -13,6 +13,8 @@ scan → clean → verify, locally, before a single token is spent.
 [![node](https://img.shields.io/badge/node-%E2%89%A522-brightgreen.svg)](https://nodejs.org)
 [![dependencies](https://img.shields.io/badge/dependencies-0-success.svg)](package.json)
 [![GitHub stars](https://img.shields.io/github/stars/MHFADev/lensa-rea.svg)](https://github.com/MHFADev/lensa-rea/stargazers)
+[![Test](https://github.com/MHFADev/lensa-rea/actions/workflows/test.yml/badge.svg)](https://github.com/MHFADev/lensa-rea/actions/workflows/test.yml)
+[![M8ven Score](https://m8ven.ai/badge/mcp/mhfadev-lensa-rea-8yqkev?v=ea1b9d66961c0e6e79b6ba4d9ef974d3)](https://m8ven.ai/mcp/mhfadev-lensa-rea-8yqkev?s=readme)
 
 [Demo](#demo) • [Features](#features) • [Quick Start](#quick-start) • [Usage](#usage) • [Benchmark](#benchmark) • [Contributing](#contributing)
 
@@ -159,6 +161,13 @@ through untouched.
 | `lensa shim install\|uninstall\|status [--dir <dir>] [--rea-bin <path>]` | Transparent `rea` interception in a dedicated folder |
 | `lensa setup` | Register the agent skill, print MCP config |
 | `lensa mcp` | MCP stdio server (`lensa_scan`, `lensa_clean`, `lensa_summary`) |
+
+The MCP tools carry honest annotations: `lensa_scan` and `lensa_summary`
+are read-only, `lensa_clean` is destructive only toward its output folder
+and result cache (originals are never modified, and an output folder that
+would overwrite the original is rejected), and no tool is open-world —
+LensaREA makes no network requests and reads no credentials. See
+[SECURITY.md](SECURITY.md) for the full security model.
 | `lensa --version` / `--help` | Version / usage |
 
 ### Configuration
@@ -169,6 +178,8 @@ through untouched.
 | `--allow-raw` | off | Explicitly allow raw fallback when the gate would close |
 | `--no-cache` | cache on | Skip the SHA-256 result cache (`~/.cache/lensa-rea`) |
 | `LENSA_REA_BIN` | `~/.local/bin/rea` | Path to the real REA binary (shim/wrapper) |
+| `LENSA_SHIM_DIR` | `~/.local/share/lensa-rea/shim` | Folder holding the shim config |
+| `LENSA_ALLOW_RAW` | unset | `1` lets the shim fall back to the raw artifact when the gate closes (explicit opt-in only) |
 
 Token estimates are a documented heuristic (text ≈ bytes/4, binary ≈
 bytes/3) for raw-vs-clean comparison and budget enforcement — not a real
@@ -324,6 +335,8 @@ npm test        # node:test suite, zero dependencies to install
 
 Releases publish from GitHub Actions (`.github/workflows/publish.yml`):
 tests first, then `npm publish --access public --provenance`.
+CI (`.github/workflows/test.yml`) runs the suite on Node 22 for every
+push and pull request. Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

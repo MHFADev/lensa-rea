@@ -3,7 +3,7 @@
     "lensa": "bin/lensa.mjs",
     "lensa-rea": "bin/lensa.mjs"
   },
-  "description": "LensaREA — pre-token gate pendukung REA (Reverse Engineer Anything) melawan hardening anti-agent BLA (Blind LLM Agents): scan, clean, verify artefak milik sendiri/berizin sebelum REA/agent membacanya, supaya token tidak terbakar decoy dan analisis tidak terkecoh.",
+  "description": "LensaREA \u2014 pre-token gate pendukung REA (Reverse Engineer Anything) melawan hardening anti-agent BLA (Blind LLM Agents): scan, clean, verify artefak milik sendiri/berizin sebelum REA/agent membacanya, supaya token tidak terbakar decoy dan analisis tidak terkecoh.",
   "engines": {
     "node": ">=22"
   },
@@ -15,7 +15,9 @@
     "src",
     "skills",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md",
+    "SECURITY.md"
   ],
   "keywords": [
     "rea",
@@ -28,7 +30,9 @@
     "wasm",
     "mcp",
     "agent-skill",
-    "static-analysis"
+    "static-analysis",
+    "mcp-server",
+    "model-context-protocol"
   ],
   "license": "MIT",
   "name": "lensa-rea",
@@ -39,7 +43,7 @@
     "test": "node --no-warnings --test test/*.test.mjs"
   },
   "type": "module",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/MHFADev/lensa-rea.git"
