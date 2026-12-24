@@ -15,7 +15,7 @@ import { scanZip, cleanZip } from './formats/zip.mjs';
 import { scanSqlite, cleanSqlite } from './formats/sqlite.mjs';
 import { scanGeneric, cleanGeneric, scanDex } from './formats/generic.mjs';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.2';
 
 export const FORMAT_LIMITS = {
   js: 'clean: buang fungsi decoy/flood tak terujuk + lepas honey sourceMappingURL; kode decoy yang dirujuk kode asli hanya dilaporkan',
