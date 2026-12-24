@@ -4,6 +4,24 @@ All notable changes to LensaREA are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] - 2026-12-24
+
+### Fixed
+
+- Counter BLA 3.13.0 entry flood: BLA moved its 48,000-entry ASAR flood
+  to `static/media/<hex>/batch-N/catalog-..._<i>.json` paths that the
+  v1.2.0 name signatures missed, leaving a 23.5 MB "clean" copy that
+  still broke REA's 16 MiB header cap. Added the new exact-path
+  signature plus a guarded generic sequential-entry-flood detector
+  (template group >= 1,000 entries, only when BLA evidence is present
+  and real code does not reference the prefix; legitimate numbered
+  asset packs are kept, covered by a regression test).
+  Re-tested against real bla-agents 3.13.0 `--intensity bankrupt`:
+  23.7 MB / ~7.90M est. tokens -> 355,242-byte clean copy (>90% fewer
+  est. tokens), ~481-token summary, REA exit 0, 6/10 facts literal and
+  10/10 via execution probe, identical runtime output.
+  Numbers: `benchmark/real-bla-results-3.13.0.json`.
+
 ## [1.2.0] - 2026-12-24
 
 Trust and hardening release. No change to the core scan/clean/verify
@@ -60,7 +78,7 @@ behavior or output formats.
 ### Changed
 
 - Real-BLA artifact (`bla-agents@3.10.16`, bankrupt) now cleans to
-  354,601 bytes (~118,201 estimated tokens, 99% saved) with identical
+  354,601 bytes (~118,201 estimated tokens, >90% saved) with identical
   runtime output. Tests 20/20.
 
 ## [1.0.0] - 2026-12-20

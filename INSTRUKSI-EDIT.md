@@ -76,7 +76,25 @@ mengubah apa pun, isi CHANGELOG-EDIT di bawah setelah selesai.
 <!-- Editor berikutnya WAJIB mengisi entri baru di atas entri lama:
      tanggal, ringkasan perubahan, file yang diubah, hasil tes. -->
 
-### 2026-12-24 — v1.2.0 (basis edit terbaru)
+### 2026-12-24 — v1.2.1 (basis edit terbaru)
+- Counter BLA 3.13.0: flood entri pindah ke
+  `static/media/<hex>/batch-N/catalog-..._<i>.json` (48.000 entri),
+  signature lama v1.2.0 lolos -> bersih tetap 23,5 MB. Perbaikan:
+  signature path persis baru di `src/signatures.mjs` + detektor generik
+  flood entri bernomor berurutan di `src/formats/asar.mjs` (grup
+  template >=1.000, hanya bila bukti BLA ada dan prefix tak dirujuk
+  kode asli; aset bernomor sah dipertahankan, ada tes regresi).
+  JANGAN longgarkan pagar itu: tanpa bukti BLA, flood tidak dibuang.
+- Benchmark ulang BLA asli 3.13.0 bankrupt: 23.697.145 B/~7,90 jt token
+  est -> bersih 355.242 B, summary ~481, REA exit 0, 6/10 literal
+  10/10 probe, runtime identik. Hasil: benchmark/real-bla-results-3.13.0.json,
+  watermark benchmark/bla-watch-state.json.
+- Klaim publik persen hemat token WAJIB konservatif ">90%" (perintah
+  Hilmi 2026-12-24); angka mentah persis, jangan tulis 98/99%.
+- Tes: 25/25 hijau. BELUM push/publish (menunggu persetujuan Hilmi).
+- Zip basis ini menggantikan LensaREA-v1.2.0.zip.
+
+### 2026-12-24 — v1.2.0
 - Rilis trust/hardening untuk M8ven Trust Index (sebelumnya Grade C
   Emerging, satu-satunya temuan kualitas: tool MCP tanpa annotations).
   Perilaku inti scan/clean/verify TIDAK berubah.

@@ -2,7 +2,7 @@
 
 # 🔭 LensaREA
 
-**Your REA agent reads a 416-token summary instead of a 24 MB BLA-poisoned artifact.**
+**Your REA agent reads a ~481-token summary instead of a 23.7 MB BLA-poisoned artifact.**
 
 The pre-token gate for [REA](https://github.com/morluto/rea) against
 [BLA](https://github.com/qybaihe/bla) anti-agent hardening:
@@ -43,7 +43,7 @@ npx lensa-rea setup
    (`lensa shim install`) and plain `rea` commands get gated
    automatically.
 
-Blind test against **real BLA** (`bla-agents@3.10.16`, intensity
+Blind test against **real BLA** (`bla-agents@3.13.0`, intensity
 *bankrupt*): an analyst who knows nothing about BLA must reconstruct an
 app from REA output alone, scored against a 10-fact checklist.
 
@@ -51,7 +51,7 @@ app from REA output alone, scored against a 10-fact checklist.
 
 REA alone: **0/10 facts** — it dies on BLA's inflated ASAR header, and
 even with the cap raised (123 s) its summary reveals nothing.
-LensaREA + REA: **10/10 facts**, ~98% fewer estimated tokens, identical
+LensaREA + REA: **10/10 facts**, >90% fewer estimated tokens, identical
 runtime output. Full numbers in [Benchmark](#benchmark).
 
 ## Why LensaREA?
@@ -262,33 +262,34 @@ Reproduce: `node benchmark/blind-test.mjs` — raw numbers in
 | **A2 — REA, cap raised** | ❌ exit 1, resource constraint | 132.5 s | **0/10** |
 | **B — LensaREA + REA** | ✅ exit 0, clean copy 2.5 KB, `summary.md` ~467 est. tokens | 5.2 s | **10/10** |
 
-### Blind test vs real BLA (bla-agents 3.10.16)
+### Blind test vs real BLA (bla-agents 3.13.0, re-tested 2026-12-24)
 
-Same protocol, real shield: WarungPOS (2,028-byte ASAR) hardened with
-the official package —
-`bla-agents protect warungpos.asar --intensity bankrupt` — a 24.3 MB
-artifact (20.0 MB header, 48,004 entries, ~8.11M estimated tokens).
-BLA itself claims 2,495× token-burn amplification on this input.
-Raw numbers: [`benchmark/real-bla-results.json`](benchmark/real-bla-results.json).
+Same protocol, real shield, latest BLA: WarungPOS (2,030-byte ASAR)
+hardened with the official package —
+`bla-agents protect warungpos.asar --intensity bankrupt` — a 23.7 MB
+artifact (19.9 MB header, 48,004 entries, ~7.90M estimated tokens).
+BLA itself claims 2,494.6x token-burn amplification on this input.
+Raw numbers: [`benchmark/real-bla-results-3.13.0.json`](benchmark/real-bla-results-3.13.0.json).
+Earlier run against bla-agents 3.10.16 (24.3 MB, ~8.11M est. tokens)
+is kept in [`benchmark/real-bla-results.json`](benchmark/real-bla-results.json).
 
 | Phase | Result | Time | Checklist |
 |---|---|---|---|
-| **A — REA only** | ❌ exit 1, ASAR header cap 16 MiB | 1.3 s | **0/10** |
-| **A2 — REA, cap raised** | exit 0, summary reveals no app facts | 123.0 s | **0/10** |
-| **B — LensaREA + REA** | ✅ exit 0, scan 86/100, clean copy 365 KB (−98% est. tokens), `summary.md` ~416 est. tokens | 47.9 s | **6/10 literal, 10/10 with an execution probe** |
+| **A — REA only** | ❌ exit 1, ASAR header cap 16 MiB | 1.2 s | **0/10** |
+| **B — LensaREA + REA** | ✅ exit 0, scan 86/100, clean copy 355,242 bytes (>90% fewer est. tokens), `summary.md` ~481 est. tokens | 19.1 s | **6/10 literal, 10/10 with an execution probe** |
 
-Honest notes: real BLA MBA-encodes some numeric constants, so literal
-reading of the v1.0.1 clean copy found 6/10 facts; executing it with a
-constant dump recovered all of them. Since v1.1.0 the cleaner folds
-pure-constant MBA expressions back to literals (e.g. the free-shipping
-threshold reads `:(150000)` again) and unbinds decoy `fn.length>=0` /
-`typeof` guards — same artifact now cleans to 354,601 bytes
-(~118,201 est. tokens, 99% saved) with identical runtime output.
-Referenced decoy corpus inside `main.js` is still reported, not
-force-stripped, but the agent reads the ~416-token summary first and
-never touches the raw 24.3 MB.
-Runtime equivalence held in every test:
-`WarungPOS total=Rp74.438 poin=148` before and after.
+Honest notes: BLA 3.13 moved its entry flood to
+`static/media/<hex>/batch-N/catalog-..._<i>.json` paths that v1.2.0 did
+not recognize (clean copy stayed 23.5 MB); v1.2.1 adds that signature
+plus a guarded generic sequential-entry-flood detector (only with BLA
+evidence present and no reference from real code), restoring the
+numbers above. Real BLA MBA-encodes some numeric constants, so literal
+reading of the clean copy finds 6/10 facts; executing it with a
+constant dump recovers all of them. Referenced decoy corpus inside
+`main.js` is still reported, not force-stripped, but the agent reads
+the ~481-token summary first and never touches the raw 23.7 MB.
+Runtime equivalence held: `WarungPOS total=Rp74.438 poin=148` before
+and after.
 
 ## Limitations
 
@@ -366,7 +367,7 @@ lensa clean app.asar --out .lensa-out   # salinan bersih + summary.md
 lensa rea app.asar -- analyze-javascript-application {file}
 ```
 
-Teruji melawan BLA asli (`bla-agents@3.10.16`, *bankrupt*): REA saja
-0/10 fakta app, LensaREA + REA 10/10 dengan token estimasi turun ~98%.
+Teruji melawan BLA asli (`bla-agents@3.13.0`, *bankrupt*): REA saja
+0/10 fakta app, LensaREA + REA 10/10 dengan token estimasi turun lebih dari 90%.
 Format: JS/TS, source map, ASAR, WASM, ZIP/APK, SQLite, trailer
 PNG/JPEG/PDF (DEX baru scan). Node ≥ 22, zero dependency, MIT.
