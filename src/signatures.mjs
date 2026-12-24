@@ -66,7 +66,7 @@ export const TEXT_MARKERS = [
 /** Marker nama: entri ZIP/ASAR, custom section WASM, tabel SQLite, nama file. */
 export const NAME_MARKERS = [
   { id: 'bla-exact-path', severity: 'high', title: 'Path entri persis buatan BLA',
-    re: /enclave\/hardware-tee-bridge\.js|enclave\/shards\/batch-\d+\/ring0-slot-|assets\/bla-shield\/|assets\/enclave\/bla-|libbla_enclave_jni\.so|bla-attestation-manifest\.json|bla-canary-tokens\.txt|enclave\/shadow_module_[0-9a-f]{6}\.json|\.bla\/sidecar\.v1\.json/ },
+    re: /enclave\/hardware-tee-bridge\.js|enclave\/shards\/batch-\d+\/ring0-slot-|static\/media\/[0-9a-f]{8}\/batch-\d+\/catalog-(?:[a-z]+-[0-9a-f]+-){6,}[a-z]+-[0-9a-f]+_\d+\.json|assets\/bla-shield\/|assets\/enclave\/bla-|libbla_enclave_jni\.so|bla-attestation-manifest\.json|bla-canary-tokens\.txt|enclave\/shadow_module_[0-9a-f]{6}\.json|\.bla\/sidecar\.v1\.json/ },
   { id: 'bla-sqlite-table', severity: 'high', title: 'Tabel honey SQLite persis BLA',
     re: /^(?:enclave_key_hierarchy|tpm2_attestation_ledger|zero_trust_session_leases|canary_transport_redaction|system_diagnostic_log|v_enclave_active_topology|bla_sidecar_v1)$/ },
   { id: 'bla-wasm-section', severity: 'medium', title: 'Nama custom section WASM pola BLA',
