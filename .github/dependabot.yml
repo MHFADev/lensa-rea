@@ -1,0 +1,7 @@
+version: 2
+updates:
+  # Zero runtime dependencies; keep the Actions themselves current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
