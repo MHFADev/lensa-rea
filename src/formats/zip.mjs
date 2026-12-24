@@ -64,8 +64,19 @@ export function extractEntry(buf, entry) {
   const extraLen = buf.readUInt16LE(pos + 28);
   const dataStart = pos + 30 + nameLen + extraLen;
   const comp = buf.subarray(dataStart, dataStart + entry.compSize);
-  if (entry.method === 0) return Buffer.from(comp);
-  if (entry.method === 8) return zlib.inflateRawSync(comp);
+  if (comp.length !== entry.compSize) throw new Error(`data entri terpotong untuk ${entry.name}`);
+  if (entry.method === 0) {
+    if (comp.length !== entry.size) throw new Error(`ukuran entri tidak cocok untuk ${entry.name}`);
+    return Buffer.from(comp);
+  }
+  if (entry.method === 8) {
+    // Cap output pada ukuran yang dideklarasikan central directory:
+    // entri yang mengembang melewatinya (zip bomb / header bohong)
+    // gagal keras -> gate fail-closed, bukan meledakkan memori.
+    const data = zlib.inflateRawSync(comp, { maxOutputLength: Math.max(entry.size, 1) });
+    if (data.length !== entry.size) throw new Error(`ukuran hasil inflate tidak cocok untuk ${entry.name}`);
+    return data;
+  }
   throw new Error(`metode kompresi ZIP ${entry.method} tidak didukung (${entry.name})`);
 }
 
