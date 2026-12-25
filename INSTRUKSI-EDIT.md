@@ -76,6 +76,19 @@ mengubah apa pun, isi CHANGELOG-EDIT di bawah setelah selesai.
 <!-- Editor berikutnya WAJIB mengisi entri baru di atas entri lama:
      tanggal, ringkasan perubahan, file yang diubah, hasil tes. -->
 
+### 2026-12-25 — v1.2.3 (lokal, BELUM push/publish, menunggu Hilmi)
+- Audit anti-bypass: agent hanya boleh membaca salinan bersih.
+  (1) reaPath direktori kini `out/clean/` saja (sebelumnya folder out
+  utuh berisi quarantine/ — REA bisa membaca decoy karantina).
+  (2) Format tanpa cleaner skor >=30 di-gate seperti DEX, tidak lagi
+  disalin mentah. (3) Shim: daftar 17 perintah era REA 6.9 diganti
+  gate-semua-perintah berargumen file (REA 7.2 ratusan perintah),
+  semua argumen artefak diganti, nilai flag output tidak disentuh.
+  (4) summary.md tanpa path quarantine absolut; MCP scan basename +
+  instruksi langkah berikutnya. (5) `lensa rea` mengganti path asli
+  manual di args. (6) Skill: peringatan REA MCP tidak ter-gate shim.
+- Tes 27/27 hijau. Cache schema naik ke 3.
+
 ### 2026-12-24 — v1.2.1 (basis edit terbaru)
 - Counter BLA 3.13.0: flood entri pindah ke
   `static/media/<hex>/batch-N/catalog-..._<i>.json` (48.000 entri),

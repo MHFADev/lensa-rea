@@ -4,6 +4,29 @@ All notable changes to LensaREA are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.3] - 2026-12-25
+
+### Fixed (anti-bypass audit: agent must only ever read the clean copy)
+
+- Directory `reaPath` now points at `out/clean/` alone. Before, it pointed
+  at the whole out folder, which also contains `quarantine/`, `summary.md`
+  and reports — REA analyzing that directory could read quarantined decoys.
+- Formats without a cleaner (unknown/JSON/text) scoring >= 30 are now
+  gate-blocked like DEX instead of being copied raw to the agent.
+- Shim: REA 7.2 has hundreds of commands; the old 17-command allowlist
+  (REA 6.9 era) let new `inspect-*`/`compare-*`/`extract-*` commands read
+  raw artifacts. The shim now gates every command carrying an existing
+  file/dir argument (except known non-artifact commands), replaces ALL
+  artifact arguments (positional, flag values, `--flag=path`), and never
+  touches output-flag values (`--evidence_output`, `--output`, ...).
+- `summary.md` no longer leaks the absolute quarantine path; MCP
+  `lensa_scan` returns the basename plus an explicit next-step instruction
+  instead of the original absolute path.
+- `lensa rea` replaces the original artifact path written manually in REA
+  args with the clean copy (previously only `{file}` was substituted).
+- Skill: explicit warning that the REA MCP server is not shim-gated; REA
+  MCP tools may only receive the clean-copy path from the summary.
+
 ## [1.2.2] - 2026-12-25
 
 ### Fixed

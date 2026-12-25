@@ -43,7 +43,7 @@
     "test": "node --no-warnings --test test/*.test.mjs"
   },
   "type": "module",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/MHFADev/lensa-rea.git"
