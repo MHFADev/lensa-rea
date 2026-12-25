@@ -52,6 +52,13 @@ lensa clean <artifact> --out .lensa-out --budget 4000
 Lewat MCP (bila terdaftar): tools `lensa_scan`, `lensa_clean`,
 `lensa_summary` — semuanya mengembalikan teks ringkas, bukan dump mentah.
 
+**Peringatan bypass:** shim hanya mencegat CLI `rea` di PATH. MCP server
+REA sendiri TIDAK ter-gate shim — jangan pernah memanggil tool REA MCP
+langsung pada path artefak asli. Urutan wajib: `lensa_clean` dulu, lalu
+tool REA MCP hanya boleh menerima path salinan bersih dari summary.
+Hal yang sama berlaku untuk membaca file dengan tool baca file biasa:
+yang boleh dibaca hanya `summary.md`, salinan bersih, dan focus view.
+
 ## Format & batas jujur
 
 - **Clean penuh**: JS/TS bundle (decoy/flood/tak-terjangkau dikarantina,
