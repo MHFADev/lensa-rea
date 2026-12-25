@@ -13,7 +13,21 @@ import { cleanPath } from './index.mjs';
 export const DEFAULT_SHIM_DIR = join(homedir(), '.local', 'share', 'lensa-rea', 'shim');
 const LENSA_BIN = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'lensa.mjs');
 
-// Perintah REA yang membaca artefak (dari `rea --help` v6.9.0).
+// REA 7.2 punya ratusan perintah; daftar putih lama (era 6.9) bocor:
+// perintah inspect-*/compare-*/extract-* baru lolos tanpa gate. Strategi
+// dibalik: SEMUA perintah di-gate bila membawa argumen path file/dir yang
+// ada, kecuali perintah non-artefak di bawah. Nilai flag output tidak
+// pernah diganti (REA menulis ke sana, bukan membaca artefak).
+export const PASSTHROUGH_COMMANDS = new Set([
+  '--help', '-h', '--version', '-v', 'help', 'doctor', 'config',
+  'capabilities', 'guidance', 'guided-workflows', 'mcp',
+  'list-adb-devices', 'list-browser-targets', 'list-electron-targets',
+  'list-frida-devices', 'list-frida-processes', 'list-jeb-units',
+  'list-cutter-sessions', 'list-javascript-runtime-targets',
+  'discover-webmcp-tools', 'inspect-adb-client', 'inspect-apktool-client',
+  'inspect-jeb-client',
+]);
+// Kompatibilitas: nama lama tetap diekspor untuk pemakai eksternal.
 export const ANALYSIS_COMMANDS = new Set([
   'analyze', 'analyze-javascript-application', 'analyze-web-bundle', 'inspect',
   'inspect-artifact', 'inspect-android-package', 'inspect-android-class',
@@ -21,6 +35,31 @@ export const ANALYSIS_COMMANDS = new Set([
   'extract-artifact', 'decompile', 'decompile-all', 'compare-artifacts',
   'decode-android-resources', 'identify-flutter-build', 'function',
 ]);
+const OUTPUT_FLAGS = new Set([
+  '--evidence_output', '--evidence-output', '--output', '-o', '--out',
+  '--output-dir', '--output_dir', '--export', '--save', '--write',
+]);
+
+/** Temukan semua argumen yang menunjuk file/dir ada (positional, nilai
+ * flag, dan bentuk --flag=path), kecuali nilai flag output. */
+export function findArtifactArgs(rest) {
+  const found = [];
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i];
+    if (OUTPUT_FLAGS.has(a)) { i++; continue; }
+    const eq = a.match(/^(--[\w-]+)=(.+)$/);
+    if (eq) {
+      if (!OUTPUT_FLAGS.has(eq[1]) && existsSync(eq[2])) {
+        found.push({ index: i, path: resolve(eq[2]), flag: eq[1] });
+      }
+      continue;
+    }
+    if (!a.startsWith('-') && existsSync(a)) {
+      found.push({ index: i, path: resolve(a), flag: null });
+    }
+  }
+  return found;
+}
 
 export function resolveRealRea({ reaBin, shimDir } = {}) {
   const candidates = [];
@@ -83,29 +122,34 @@ export async function shimRun(args, { dir = process.env.LENSA_SHIM_DIR ?? DEFAUL
     return spawnSync(realRea, args, { stdio: 'inherit' }).status ?? 1;
   }
   const [command, ...rest] = args;
-  const artifactIdx = ANALYSIS_COMMANDS.has(command)
-    ? rest.findIndex((a) => !a.startsWith('-') && existsSync(a))
-    : -1;
-  if (artifactIdx < 0) {
+  const artifacts = (!command || PASSTHROUGH_COMMANDS.has(command))
+    ? [] : findArtifactArgs(rest);
+  if (!artifacts.length) {
     return spawnSync(realRea, args, {
       stdio: 'inherit', env: { ...process.env, LENSA_SHIM_ACTIVE: '1' },
     }).status ?? 1;
   }
-  const artifact = resolve(rest[artifactIdx]);
-  const key = createHash('sha256').update(artifact).digest('hex').slice(0, 12);
-  const outDir = join(homedir(), '.cache', 'lensa-rea', 'shim', `${basename(artifact)}-${key}`);
   const allowRaw = process.env.LENSA_ALLOW_RAW === '1';
-  const report = await cleanPath(artifact, outDir, { allowRaw });
-  console.error(`[lensa shim] skor hardening ${report.summary.maxScore}/100, estimasi token ~${report.summary.tokensBefore} → ~${report.summary.tokensAfter} (hemat ~${report.summary.tokensSavedPct}%)`);
-  console.error(`[lensa shim] summary: ${join(outDir, 'summary.md')}`);
-  if (report.gateBlocked || !report.reaPath) {
-    console.error('[lensa shim] GATE DITUTUP (fail-closed): clean/verify gagal, REA TIDAK dijalankan pada artefak mentah agar token tidak terbakar.');
-    console.error('[lensa shim] Lihat summary.md di atas. Paksa mentah hanya dengan LENSA_ALLOW_RAW=1.');
-    return 3;
-  }
   const newArgs = [command, ...rest];
-  newArgs[1 + artifactIdx] = report.reaPath;
-  console.error(`[lensa shim] REA membaca salinan bersih: ${report.reaPath}`);
+  const cleaned = new Map(); // path asli -> path bersih (artefak sama sekali clean)
+  for (const art of artifacts) {
+    if (!cleaned.has(art.path)) {
+      const key = createHash('sha256').update(art.path).digest('hex').slice(0, 12);
+      const outDir = join(homedir(), '.cache', 'lensa-rea', 'shim', `${basename(art.path)}-${key}`);
+      const report = await cleanPath(art.path, outDir, { allowRaw });
+      console.error(`[lensa shim] ${basename(art.path)}: skor hardening ${report.summary.maxScore}/100, estimasi token ~${report.summary.tokensBefore} → ~${report.summary.tokensAfter} (hemat ~${report.summary.tokensSavedPct}%)`);
+      console.error(`[lensa shim] summary: ${join(outDir, 'summary.md')}`);
+      if (report.gateBlocked || !report.reaPath) {
+        console.error('[lensa shim] GATE DITUTUP (fail-closed): clean/verify gagal, REA TIDAK dijalankan pada artefak mentah agar token tidak terbakar.');
+        console.error('[lensa shim] Lihat summary.md di atas. Paksa mentah hanya dengan LENSA_ALLOW_RAW=1.');
+        return 3;
+      }
+      cleaned.set(art.path, report.reaPath);
+    }
+    const clean = cleaned.get(art.path);
+    newArgs[1 + art.index] = art.flag ? `${art.flag}=${clean}` : clean;
+    console.error(`[lensa shim] REA membaca salinan bersih: ${clean}`);
+  }
   return spawnSync(realRea, newArgs, {
     stdio: 'inherit', env: { ...process.env, LENSA_SHIM_ACTIVE: '1' },
   }).status ?? 1;

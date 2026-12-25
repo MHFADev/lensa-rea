@@ -11,7 +11,7 @@
 //   false): semua kerja lokal pada path yang diberikan pemanggil.
 import { createInterface } from 'node:readline';
 import { readFileSync, existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, resolve, basename } from 'node:path';
 import { scanPath, cleanPath, renderSummaryMd, VERSION } from './index.mjs';
 
 export const TOOLS = [
@@ -104,11 +104,12 @@ export async function callTool(name, args = {}) {
     rejectUnknownArgs(args, ['path'], name);
     const report = await scanPath(requirePathString(args, 'path', name));
     if (report.kind === 'file') {
-      const lines = [`${report.target} [${report.format}] skor ${report.score}/100 — ${report.verdict}`];
+      const lines = [`${basename(report.target)} [${report.format}] skor ${report.score}/100 — ${report.verdict}`];
       for (const f of report.findings.slice(0, 20)) lines.push(`[${f.severity}] ${f.title} — ${f.evidence}`);
+      lines.push('LANGKAH BERIKUTNYA: panggil lensa_clean, baca summary-nya, arahkan REA HANYA ke path salinan bersih dari summary. Jangan baca/analisis file asli ini langsung.');
       return lines.join('\n');
     }
-    const lines = [`${report.target} (direktori) skor tertinggi ${report.score}/100 — ${report.verdict}, ${report.totalFindings} temuan`];
+    const lines = [`${basename(report.target)} (direktori) skor tertinggi ${report.score}/100 — ${report.verdict}, ${report.totalFindings} temuan`];
     for (const file of report.files.filter((f) => f.findings.length).slice(0, 30)) {
       lines.push(`${file.path} [${file.format}] skor ${file.score}: ${file.findings.map((f) => f.title).join('; ')}`);
     }

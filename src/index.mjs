@@ -15,7 +15,7 @@ import { scanZip, cleanZip } from './formats/zip.mjs';
 import { scanSqlite, cleanSqlite } from './formats/sqlite.mjs';
 import { scanGeneric, cleanGeneric, scanDex } from './formats/generic.mjs';
 
-export const VERSION = '1.2.2';
+export const VERSION = '1.2.3';
 
 export const FORMAT_LIMITS = {
   js: 'clean: buang fungsi decoy/flood tak terujuk + lepas honey sourceMappingURL; kode decoy yang dirujuk kode asli hanya dilaporkan',
@@ -165,7 +165,7 @@ export async function cleanFile(inputPath, outPath, opts = {}) {
       '// KARANTINA LensaREA — kode decoy/tak terjangkau. JANGAN diberikan ke agent/REA.\n' +
       quarantined.map((q) => `\n// --- ${q.from ? q.from + ': ' : ''}${q.reason} ---\n${q.code}\n`).join(''));
     result.quarantine = resolve(qPath);
-    result.notes.push(`${quarantined.length} potong kode dikarantina ke ${qPath} (tidak untuk agent)`);
+    result.notes.push(`${quarantined.length} potong kode dikarantina di quarantine/ (JANGAN dibaca agent/REA)`);
   };
   mkdirSync(dirname(outPath), { recursive: true });
 
@@ -298,7 +298,17 @@ export async function cleanFile(inputPath, outPath, opts = {}) {
         return result;
       }
       default: {
-        result.notes.push('format tidak punya cleaner khusus — disalin apa adanya');
+        if (scan.score >= 30 && !opts.allowRaw) {
+          result.status = 'scan-only';
+          result.sizeAfter = buf.length;
+          result.sha256After = scan.sha256;
+          result.gateBlocked = true;
+          result.reaPath = null;
+          result.notes.push('format tanpa cleaner khusus tapi terindikasi hardening — GATE DITUTUP agar salinan mentah tidak dibaca agent. Pakai --allow-raw bila sengaja.');
+          setTokens();
+          return result;
+        }
+        result.notes.push('format tidak punya cleaner khusus — disalin apa adanya (skor rendah)');
         return finish(buf, 'copied');
       }
     }
@@ -311,7 +321,7 @@ function cacheKeyFor(abs, st, opts) {
   const h = createHashForCache('sha256');
   if (!st.isDirectory()) h.update(readFileSync(abs));
   else for (const rel of walk(abs)) { h.update(rel); h.update(readFileSync(join(abs, rel))); }
-  h.update(`|name=${basename(abs)}|allowRaw=${!!opts.allowRaw}|budget=${opts.budget ?? ''}|v=${VERSION}|schema=2`);
+  h.update(`|name=${basename(abs)}|allowRaw=${!!opts.allowRaw}|budget=${opts.budget ?? ''}|v=${VERSION}|schema=3`);
   return h.digest('hex');
 }
 /**
@@ -362,12 +372,16 @@ export async function cleanPath(target, outDir, opts = {}) {
 
   mkdirSync(outAbs, { recursive: true });
   const quarantineDir = join(outAbs, 'quarantine');
+  // Pohon bersih direktori tinggal di out/clean/ SENDIRI: reaPath tidak
+  // boleh menunjuk folder yang juga berisi quarantine/, summary, report —
+  // REA yang menganalisis direktori akan membaca decoy karantina.
+  const cleanRoot = st.isDirectory() ? join(outAbs, 'clean') : outAbs;
   const results = [];
   if (!st.isDirectory()) {
     results.push(await cleanFile(abs, join(outAbs, basename(abs)), { ...opts, quarantineDir }));
   } else {
     for (const rel of walk(abs)) {
-      results.push(await cleanFile(join(abs, rel), join(outAbs, rel), { ...opts, quarantineDir }));
+      results.push(await cleanFile(join(abs, rel), join(cleanRoot, rel), { ...opts, quarantineDir }));
     }
   }
   const gateBlocked = results.some((r) => r.gateBlocked);
@@ -396,12 +410,18 @@ export async function cleanPath(target, outDir, opts = {}) {
     ? Math.max(0, Math.round((1 - report.summary.tokensAfter / report.summary.tokensBefore) * 100)) : 0;
 
   // Path yang harus dibaca REA: salinan bersih; null bila gate tertutup.
-  report.reaPath = gateBlocked ? null : (st.isDirectory() ? outAbs : results[0].reaPath);
+  report.reaPath = gateBlocked ? null : (st.isDirectory() ? join(outAbs, 'clean') : results[0].reaPath);
 
   // --- Budget token: salinan bersih masih di atas budget -> focus view.
   if (opts.budget && !gateBlocked && report.summary.tokensAfter > opts.budget) {
     report.focusView = buildFocusView(report, outAbs, opts.budget);
     report.reaPath = report.focusView.path;
+  } else if (!gateBlocked && report.summary.tokensAfter > 20000) {
+    // Salinan bersih masih besar (decoy teranyam ke kode asli, mis. tarpit
+    // BLA multi-file): buat focus view pendamping agar agent tidak membaca
+    // salinan bersih utuh ke konteks. reaPath tetap salinan bersih untuk REA.
+    report.focusView = buildFocusView(report, outAbs, 4000);
+    report.focusView.auto = true;
   }
 
   writeFileSync(join(outAbs, 'summary.md'), renderSummaryMd(report));
@@ -462,6 +482,9 @@ export function renderSummaryMd(report) {
     `- Ukuran: ${fmtBytes(s.sizeBefore)} → ${fmtBytes(s.sizeAfter)} · estimasi token: ~${s.tokensBefore} → ~${s.tokensAfter} (**hemat ~${s.tokensSavedPct}%**, heuristik bytes/4 teks, bytes/3 biner)`,
     `- File: ${s.files} (${s.cleaned} dibersihkan, ${s.copied} disalin, ${s.dropped} honey dibuang, ${s.failed} gagal, ${s.scanOnly} scan-saja)${report.cacheHit ? ' · cache hit' : ''}`,
     `- Path untuk REA: ${report.reaPath ?? '(tidak ada — gate tertutup)'}`,
+    ...(s.tokensAfter > 20000 && !report.gateBlocked ? [
+      `- PERINGATAN: salinan bersih masih ~${s.tokensAfter} token estimasi (decoy teranyam ke kode asli belum semua terbuang). Agent JANGAN membaca salinan bersih utuh; baca summary ini + focus-view/FOCUS.md, dan biarkan REA yang menganalisis salinan bersih. Pakai --budget untuk memaksa focus view sebagai satu-satunya yang masuk konteks.`,
+    ] : []),
     '',
   ];
   for (const r of report.results) {
@@ -472,7 +495,11 @@ export function renderSummaryMd(report) {
     if (r.actions.length > 8) lines.push(`- …dan ${r.actions.length - 8} aksi lain (lihat report.md)`);
     const v = Object.entries(r.verification).filter(([k]) => k !== 'keptTables');
     if (v.length) lines.push(`- verifikasi: ${v.map(([k, val]) => `${k}=${JSON.stringify(val)}`).join(', ')}`);
-    for (const n of r.notes) lines.push(`- unknown/catatan: ${n}`);
+    for (const n of r.notes) {
+      const safe = n.split(report.target).join(basename(report.target))
+        .replace(/\/[^\s]*\/quarantine\/[^\s]*/g, 'quarantine/ (jangan dibaca)');
+      lines.push(`- unknown/catatan: ${safe}`);
+    }
     lines.push('');
   }
   let content = lines.join('\n');
