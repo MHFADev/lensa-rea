@@ -177,11 +177,12 @@ async function main(argv) {
       return 3;
     }
     let args = reaArgs ?? [];
-    if (args.some((a) => a.includes('{file}'))) {
-      args = args.map((a) => a.replaceAll('{file}', report.reaPath));
-    } else {
-      args = [...args, report.reaPath];
-    }
+    // Path asli yang ditulis manual di args REA WAJIB diganti salinan
+    // bersih — kalau tidak, gate bocor lewat argumen.
+    const origAbs = resolve(target);
+    args = args.map((a) => a === origAbs || a === target ? report.reaPath
+      : a.replaceAll('{file}', report.reaPath));
+    if (!args.includes(report.reaPath)) args = [...args, report.reaPath];
     console.log(`\nMenjalankan REA: ${reaBin} ${args.join(' ')}\n`);
     const r = spawnSync(reaBin, args, { stdio: 'inherit' });
     return r.status ?? 1;
