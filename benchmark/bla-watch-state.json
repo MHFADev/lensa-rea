@@ -1,7 +1,7 @@
 {
-  "lastTestedBlaVersion": "3.13.0",
-  "testedAt": "2026-12-24",
-  "lensaVersion": "1.2.1",
-  "result": "pass-after-fix",
-  "note": "v1.2.0 kalah flood entri static/media catalog; v1.2.1 lolos: bersih 355.242 B dari 23.697.145 B, summary ~481 token est, REA exit 0, 6/10 literal 10/10 probe, runtime identik. Publish 1.2.1 menunggu persetujuan Hilmi."
+  "lastTestedBlaVersion": "3.13.1",
+  "testedAt": "2026-12-25",
+  "lensaVersion": "1.2.3-local",
+  "result": "pass-with-caveat",
+  "note": "Tes produksi TokoKita full-stack vs bla-agents 3.13.1 bankrupt: REA langsung exit 1 cap header 0/14; LensaREA+REA exit 0, bersih 1.328.369 B dari 24.546.726 B (>90% token est), runtime identik, tapi tarpit teranyam di file JS hanya ~5% terbuang, fakta literal salinan 4/14. v1.2.3 lokal belum push/publish."
 }

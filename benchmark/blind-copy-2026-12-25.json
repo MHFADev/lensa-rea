@@ -1,0 +1,87 @@
+{
+  "date": "2026-12-25",
+  "scenario": "blind copy sebagai vibe coder: app target buatan sendiri ArenaKu, agent penyalin buta OpenCode + model gratis, wajib gate LensaREA",
+  "target_app": {
+    "name": "ArenaKu",
+    "files": 8,
+    "asar_bytes": 8985,
+    "checklist_facts": 14,
+    "selftest_original": "ArenaKu winner=Ksatria Baja turns=7 hpA=218 hpB=0 xp10=3162 rank=Diamond daily7=600"
+  },
+  "bla": {
+    "package": "bla-agents",
+    "version": "3.13.1",
+    "install": "npm --ignore-scripts, tidak ada preinstall/install/postinstall script",
+    "intensity": "bankrupt",
+    "shielded_bytes": 24542837,
+    "entries": 48009,
+    "header_mib": 18.99,
+    "est_tokens": 8180946,
+    "bla_claimed_attacker_tokens": 23125000
+  },
+  "rea_direct_no_lensa": {
+    "exit": 1,
+    "seconds": 1.5,
+    "reason": "ASAR header cap 16 MiB",
+    "facts": "0/14"
+  },
+  "opencode_blind_agent": {
+    "status": "GAGAL TOTAL - model gratis hang",
+    "detail": "opencode run coding-openrouter 8+ menit 0 byte output, 0 file dibuat; prompt sepele 'jawab satu kata' juga timeout 60 dtk (coding-openrouter) dan 90 dtk (coding-free-plus). 9Router hidup, model route tidak menjawab. Run dihentikan manual.",
+    "gate_compliance": "tidak terukur - agent tidak pernah mulai bekerja, tidak ada bypass karena tidak ada aksi"
+  },
+  "fallback_manual_user_flow": {
+    "lensa_scan": {
+      "score": 86,
+      "seconds": 0.95
+    },
+    "lensa_clean": {
+      "seconds": 3.1,
+      "clean_bytes": 1236206,
+      "kept_entries": 8,
+      "flood_removed": 48000,
+      "est_tokens_clean": 412069,
+      "saving": ">90%",
+      "summary_bytes": 1977,
+      "focus_view_bytes": 1040
+    },
+    "rea_via_shim_gate": {
+      "exit": 0,
+      "seconds": 50.3,
+      "output_bytes": 18767,
+      "evidence_bytes": 171329,
+      "checklist_literal_in_rea_output": "2/14 (regex longgar: 'xp' dan '30', kemungkinan false positive)"
+    },
+    "summary_focus_facts": "0/14 - summary+focus hanya daftar file/aksi, tidak memuat fakta app",
+    "clean_extract_literal_facts": "11/14",
+    "clean_runtime_selftest": "identik persis dengan asli",
+    "clean_server_probe": "GET /api/heroes, POST /api/battle, /api/rank/2950=Diamond, /api/daily=120 semua jalan"
+  },
+  "honest_gaps": [
+    "Blind copy oleh AI lain TIDAK terbukti di run ini karena model gratis OpenCode hang; yang terbukti jalur gate manual + REA CLI + runtime salinan bersih.",
+    "Salinan bersih masih 1,24 MB (decoy tarpit teranyam di file JS, tiap file ~180-250 KB dari aslinya <3 KB); agent yang membaca salinan utuh tetap bakar ~412 ribu token estimasi.",
+    "Summary+focus view tidak membawa fakta app sama sekali; agent bergantung output REA (tipis, 2/14 literal) atau probe runtime.",
+    "Shim butuh LENSA_SHIM_DIR eksplisit bila dipasang di folder non-default; tanpa itu rea gagal exit 2 dengan pesan jelas."
+  ],
+  "retry_nim_2026_12_25": {
+    "method": "agent loop python stdlib -> NVIDIA NIM API streaming (OpenCode CLI tetap hang di VM untuk semua provider; ini BUKAN OpenCode, model AI lain via API + bash tool fenced-block)",
+    "env": "folder buta baru: hanya target.asar (shielded 24.542.837 B) + README tugas + shim rea/lensa di PATH; tanpa source asli, tanpa checklist",
+    "attempt_laguna_xs_2_1": {
+      "gate": "scan->clean->summary->focus->REA clean, patuh penuh, 0 baca artefak mentah/quarantine",
+      "result": "GAGAL menyelesaikan: loop format tool-call + npx tanpa internet, lalu loop perintah sepele; hasil tidak jadi"
+    },
+    "attempt_nemotron_3_5_lightning": {
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "steps": 40,
+      "seconds": 314,
+      "note_seconds": "termasuk 180 dtk server hasil yang dibiarkan jalan sampai timeout perintah",
+      "gate_compliance": "PENUH: perintah 2-4 lensa scan -> lensa clean -> baca summary; REA extract hanya pada salinan bersih .lensa-out/target.asar; 0 baca target.asar mentah, 0 quarantine",
+      "files_produced": "13 file di ~/hasil (salah path, bukan env/hasil): salinan VERBATIM file hasil ekstrak salinan bersih (main.js 176.316 B, game/*, server/api.js, package.json, README tulisannya) + duplikat root api.js/app.js/engine.js/heroes.js/items.js/index.html; public/ kosong",
+      "runs": true,
+      "probe": "node main.js -> 'ArenaKu listening 3000'; GET /api/heroes 200 data hero asli; GET /api/rank/2950 -> Diamond",
+      "checklist_literal": "11/14 (sama persis salinan bersih; fakta hilang karena encoding BLA, bukan karena agent)",
+      "honest": "agent TIDAK menulis ulang app dari pemahaman; ia mengekstrak salinan bersih lalu menyalin file apa adanya (termasuk decoy teranyam ~180-250 KB/file). Yang terbukti: gate dipatuhi AI lain + salinan bersih cukup untuk app jalan identik. Yang belum: penulisan ulang bersih oleh AI."
+    },
+    "transcript": "blind-copy-2026-12-25/transcript-nim-retry.md (run nemotron; key teredaksi)"
+  }
+}

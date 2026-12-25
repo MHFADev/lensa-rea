@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-25",
+  "app": "TokoKita full-stack mini (Node API + auth + SQLite node:sqlite + frontend, 8 file, ASAR Electron-style)",
+  "bla": "bla-agents 3.13.1 (real, npm, --ignore-scripts, SLSA provenance, no install scripts) protect --intensity bankrupt",
+  "rea": "rea-agents 7.2.0 (latest; release notes 7.0-7.2 no BLA/decoy/honey handling)",
+  "lensa": "1.2.3 local (unpublished)",
+  "original": { "bytes": 5777, "entries": 8 },
+  "shielded": { "bytes": 24546726, "entries": 48009, "headerBytes": 19819712, "estTokens": 8182242, "scanScore": 86 },
+  "clean": { "bytes": 1328369, "entries": 8, "headerBytes": 824, "estTokens": 442790, "summaryBytes": 1733, "focusViewAuto": true },
+  "tokenNote": "estimates are bytes/3 binary heuristic, not tokenizer/API bill; clean copy still large because BLA 3.13.1 weaves tarpit decoys into real JS files (renamed symbols, void seed calls, corpus referenced by decoy fns) - only ~5% of in-file decoy bytes removed",
+  "reaDirect": { "exit": 1, "seconds": 2.4, "outputBytes": 3011, "checklistFacts": "0/14", "error": "ASAR header admission cap 16 MiB" },
+  "reaGated": { "exit": 0, "seconds": 51.5, "outputBytes": 20268, "evidenceBytes": 171480, "checklistFactsLiteralInReaOutput": "0/14", "note": "REA completes but alias-state limits (524288) per file; summary surfaces no endpoint/constant strings because BLA encodes them" },
+  "checklist": { "total": 14, "literalInCleanCopy": "4/14", "runtimeProbe": "login+checkout+restok on clean extract all work; checkout subtotal 192000 persen 15 diskon 28800 ongkir 15000 pajak 17952 total 196152" },
+  "runtimeEquivalence": "original and clean selftest identical: TokoKita total=196152 diskon=28800 pajak=17952 ongkir=15000",
+  "verdict": "Gate works (REA runs, flood+header gone, runtime identical, >90% fewer est tokens vs shielded), but multi-file woven tarpit remains in clean JS: agent must read summary+focus view, not whole clean copy. Next improvement: iterative decoy-cluster quarantine for woven tarpit functions."
+}
